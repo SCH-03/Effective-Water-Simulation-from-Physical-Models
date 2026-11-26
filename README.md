@@ -41,9 +41,9 @@ Visual Studio 2022의 C++ 데스크톱 개발 도구와 Windows SDK가 필요합
 
 [학습 1단계](docs/lessons/01-plane.md)는 BuildLessonPlane → PlaneLesson::Initialize → PlaneLesson::Draw → PlaneLesson.hlsl 순서로 읽습니다. 정점 4개/인덱스 6개, 카메라 행렬, 상수색만 다룹니다. H/N/G/R은 기존 바다 모드, Space는 기존 바다와 6번 스크롤 모드에서 사용합니다.
 
-[학습 2단계](docs/lessons/02-texture-practice.md)는 TextureLessonVertex → TextureLesson의 InputLayout과 Draw → TextureLesson.hlsl 순서입니다. TexturePractice.h의 Case=0은 비교용 정상 연결, Case=1~3은 실제 설정 불일치를 재현합니다. Case 변경은 C++ 재빌드/재실행이 필요합니다. 정상 자동 검사는 Case=0으로 실행합니다.
+[학습 2단계](docs/lessons/02-texture-practice.md)는 TextureLessonVertex → TextureLesson의 InputLayout과 Draw → TextureLesson.hlsl 순서입니다.
 
-[학습 3단계](docs/lessons/03-uv-scroll-practice.md)는 App의 누적 시간 → 80바이트 TextureLessonFrame → PS b0 → ScrollUV 순서입니다. ScrollPractice.h에서 시간 고정, PS CB 누락, 속도 반전을 각각 재현합니다. 정상 자동 검사는 두 Practice의 Case=0을 사용합니다.
+[학습 3단계](docs/lessons/03-uv-scroll-practice.md)는 App의 누적 시간 → 80바이트 TextureLessonFrame → PS b0 → ScrollUV 순서입니다. 시간과 상수 버퍼를 정상적으로 전달하는 코드만 사용합니다.
 
 [한국어 렌더링 학습 문서](docs/ocean-rendering-guide.md)에 정점·인덱스·상수 버퍼 구성, Direct3D Create/Set 설정값과 이유, 파도 미분→접선→노멀, VS→PS 흐름을 설명했습니다.
 

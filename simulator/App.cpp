@@ -1,7 +1,5 @@
 #include "App.h"
 #include "graphics/Shader.h"
-#include "lessons/TexturePractice.h"
-#include "lessons/ScrollPractice.h"
 #include <windowsx.h>
 #include <chrono>
 #include <algorithm>
@@ -87,11 +85,8 @@ void App::UpdateTitle()
         else if (lessonStep_==2) title=L"Lesson 2 | 5: Static texture  6: Scroll  U: UV debug  W: Wire  F5: Reload";
         else title=L"Lesson 3 | 6: UV Scroll  5: Static  U: Sample UV  Space: Pause  F5: Reload";
         if (lessonStep_>=2 && showUV_) title+=L" | UV DEBUG";
-        if (lessonStep_>=2) title+=L" | Texture practice "+std::to_wstring(TexturePractice::Case);
-        if (lessonStep_==3) {
-            title+=L" | Scroll practice "+std::to_wstring(ScrollPractice::Case);
-            if (paused_) title+=L" | PAUSED";
-        }
+        if (lessonStep_ == 3 && paused_)
+            title += L" | PAUSED";
         if (wireframe_) title+=L" | WIRE";
         SetWindowTextW(window_,title.c_str());
         return;
@@ -128,7 +123,10 @@ void App::DrawFrame(float dt)
         }
         return;
     }
-    if (!paused_) time_+=dt;
+
+    if (!paused_) 
+        time_+=dt;
+
     FrameConstants frame{};
     DirectX::XMStoreFloat4x4(&frame.viewProjection,camera_.ViewProjection(renderer_.AspectRatio()));
     const auto camera=camera_.Position();

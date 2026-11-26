@@ -1,14 +1,5 @@
-﻿  main.cpp
-  App.cpp
-  Camera.cpp
-  D3D11Renderer.cpp
-  Shader.cpp
-  OceanMesh.cpp
-  OceanSettings.cpp
-  OceanRenderer.cpp
-  PlaneLesson.cpp
+﻿  App.cpp
   TextureLesson.cpp
-  TgaImage.cpp
   Generating Code...
   simulator.vcxproj -> C:\Users\User\Desktop\simulator\x64\Debug\simulator.exe
   C:\Users\User\Desktop\simulator\simulator\shaders\OceanPS.hlsl

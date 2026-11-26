@@ -145,8 +145,6 @@
     <ClInclude Include="ocean\OceanRenderer.h" />
     <ClInclude Include="lessons\PlaneLesson.h" />
     <ClInclude Include="lessons\TextureLesson.h" />
-    <ClInclude Include="lessons\TexturePractice.h" />
-    <ClInclude Include="lessons\ScrollPractice.h" />
     <ClInclude Include="graphics\TgaImage.h" />
     <None Include="shaders\*.hlsl" />
     <None Include="shaders\*.hlsli" />

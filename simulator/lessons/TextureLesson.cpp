@@ -1,6 +1,4 @@
 #include "TextureLesson.h"
-#include "TexturePractice.h"
-#include "ScrollPractice.h"
 #include "../ocean/OceanMesh.h"
 #include "../graphics/Shader.h"
 #include "../graphics/TgaImage.h"
@@ -76,9 +74,6 @@ void TextureLesson::Initialize(ID3D11Device* device,ID3D11DeviceContext* context
     D3D11_SAMPLER_DESC sampling{};
     sampling.Filter=D3D11_FILTER_MIN_MAG_MIP_LINEAR;
     sampling.AddressU=sampling.AddressV=sampling.AddressW=D3D11_TEXTURE_ADDRESS_WRAP;
-    // 실습 3: 같은 UV라도 경계 밖의 값을 처리하는 규칙이 달라진다.
-    if (TexturePractice::Case==3)
-        sampling.AddressU=sampling.AddressV=sampling.AddressW=D3D11_TEXTURE_ADDRESS_CLAMP;
     sampling.MaxLOD=D3D11_FLOAT32_MAX; sampling.MaxAnisotropy=1;
     sampling.ComparisonFunc=D3D11_COMPARISON_NEVER;
     ThrowIfFailed(device->CreateSamplerState(&sampling,&sampler_),"Texture lesson sampler");
@@ -98,56 +93,44 @@ void TextureLesson::Draw(ID3D11DeviceContext* context,const DirectX::XMFLOAT4X4&
     bool wireframe,bool showUV,bool scrolling,float timeSeconds)
 {
     TextureLessonFrame values{};
-    values.viewProjection=viewProjection;
-    values.scrollTimeSpeedTiling={scrolling?timeSeconds:0.0f,0.08f,0.02f,4.0f};
-    // 실습 1: CPU 시간은 진행하지만 셰이더에 전달하는 값은 고정된 상황.
-    if (scrolling && ScrollPractice::Case==1) values.scrollTimeSpeedTiling.x=0;
-    if (scrolling && ScrollPractice::Case==3) {
-        values.scrollTimeSpeedTiling.y*=-1;
-        values.scrollTimeSpeedTiling.z*=-1;
-    }
+    values.viewProjection = viewProjection;
+    values.scrollTimeSpeedTiling = {scrolling ? timeSeconds : 0.0f, 0.08f, 0.02f, 4.0f};
     D3D11_MAPPED_SUBRESOURCE mapped{};
     ThrowIfFailed(context->Map(frame_.Get(),0,D3D11_MAP_WRITE_DISCARD,0,&mapped),"Texture lesson camera update");
     memcpy(mapped.pData,&values,sizeof(values)); context->Unmap(frame_.Get(),0);
     
-    UINT stride=sizeof(TextureLessonVertex); // UV 추가 후에는 20바이트
-    // 실습 1: 구조체에 UV를 추가한 뒤 이전 POSITION-only 간격이 남은 상황.
-    if (TexturePractice::Case==1) 
-        stride=sizeof(OceanVertex);
+    UINT stride = sizeof(TextureLessonVertex); // UV 추가 후에는 20바이트
     
-    UINT offset=0;
-    auto* vb=vertices_.Get();
-    auto* cb=frame_.Get();
+    UINT offset = 0;
+    auto* vb = vertices_.Get();
+    auto* cb = frame_.Get();
     
     context->IASetInputLayout(layout_.Get());
-    context->IASetVertexBuffers(0,1,&vb,&stride,&offset);
-    context->IASetIndexBuffer(indices_.Get(),DXGI_FORMAT_R32_UINT,0);
+    context->IASetVertexBuffers(0, 1, &vb, &stride, &offset);
+    context->IASetIndexBuffer(indices_.Get(), DXGI_FORMAT_R32_UINT, 0);
     context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    context->VSSetShader(vs_.Get(),nullptr,0); 
-    context->VSSetConstantBuffers(0,1,&cb);
-    context->HSSetShader(nullptr,nullptr,0);
-    context->DSSetShader(nullptr,nullptr,0); 
-    context->GSSetShader(nullptr,nullptr,0);
-    context->RSSetState(wireframe?wire_.Get():solid_.Get());
-    auto* pixelShader=scrolling
-        ?(showUV?scrollUVPS_.Get():scrollPS_.Get())
-        :(showUV?uvPS_.Get():texturePS_.Get());
-    context->PSSetShader(pixelShader,nullptr,0);
+    context->VSSetShader(vs_.Get(), nullptr, 0);
+    context->VSSetConstantBuffers(0, 1, &cb);
+    context->HSSetShader(nullptr, nullptr, 0);
+    context->DSSetShader(nullptr, nullptr, 0);
+    context->GSSetShader(nullptr, nullptr, 0);
+    context->RSSetState(wireframe ? wire_.Get() : solid_.Get());
+
+    auto* pixelShader = scrolling
+        ? (showUV ? scrollUVPS_.Get() : scrollPS_.Get())
+        : (showUV ? uvPS_.Get() : texturePS_.Get());
+    context->PSSetShader(pixelShader, nullptr, 0);
     // VS에 연결했다고 PS에서도 읽을 수 있는 것은 아니다. b0를 각각 연결한다.
-    if (scrolling && ScrollPractice::Case==2) {
-        ID3D11Buffer* empty=nullptr;
-        context->PSSetConstantBuffers(0,1,&empty); // 실습 2: PS의 상수 버퍼 연결 누락
-    } else context->PSSetConstantBuffers(0,1,&cb);
+    context->PSSetConstantBuffers(0, 1, &cb);
     
-    auto* image=image_.Get(); 
-    auto* sampler=sampler_.Get();
-    const UINT imageSlot=TexturePractice::Case == 2 ? 1u : 0u; // 실습 2: CPU와 HLSL 슬롯의 불일치
-    context->PSSetShaderResources(imageSlot,1,&image); // 정상 경로는 HLSL t0
-    context->PSSetSamplers(0,1,&sampler);     // HLSL s0에 읽는 방법을 연결
-    context->OMSetDepthStencilState(depth_.Get(),0); 
-    context->OMSetBlendState(blend_.Get(),nullptr,0xffffffff);
-    context->DrawIndexed(6,0,0);
+    auto* image = image_.Get();
+    auto* sampler = sampler_.Get();
+    context->PSSetShaderResources(0, 1, &image); // HLSL t0
+    context->PSSetSamplers(0, 1, &sampler); // HLSL s0
+    context->OMSetDepthStencilState(depth_.Get(), 0);
+    context->OMSetBlendState(blend_.Get(), nullptr, 0xffffffff);
+    context->DrawIndexed(6, 0, 0);
     // 다음 패스에 이미지 바인딩을 남기지 않는다.
-    ID3D11ShaderResourceView* empty=nullptr; 
-    context->PSSetShaderResources(imageSlot,1,&empty);
+    ID3D11ShaderResourceView* empty = nullptr;
+    context->PSSetShaderResources(0, 1, &empty);
 }
