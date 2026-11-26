@@ -1,0 +1,17 @@
+Device: hardware, debug layer: enabled
+PASS zero-size, resize and restore
+PASS shader reload
+PASS failed shader reload preserves previous renderer
+PASS capture 1 (visible ocean), no D3D warnings/errors
+PASS capture 2 (visible ocean), no D3D warnings/errors
+PASS capture 3 (visible ocean), no D3D warnings/errors
+PASS capture 4 (visible ocean), no D3D warnings/errors
+PASS capture 5 (visible ocean), no D3D warnings/errors
+PASS capture 6 (visible ocean), no D3D warnings/errors
+PASS capture 7 (visible ocean), no D3D warnings/errors
+PASS capture 8 (visible ocean), no D3D warnings/errors
+PASS paused wave time with movable camera
+PASS lesson plane, wireframe, reload/failure preservation, ocean return
+PASS texture, UV debug, source reload/failure preservation
+PASS scrolling clock, pause, sample UV and source reload
+PASS renderer smoke

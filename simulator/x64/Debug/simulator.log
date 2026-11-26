@@ -1,0 +1,25 @@
+﻿  main.cpp
+  App.cpp
+  Camera.cpp
+  D3D11Renderer.cpp
+  Shader.cpp
+  OceanMesh.cpp
+  OceanSettings.cpp
+  OceanRenderer.cpp
+  PlaneLesson.cpp
+  TextureLesson.cpp
+  TgaImage.cpp
+  Generating Code...
+  simulator.vcxproj -> C:\Users\User\Desktop\simulator\x64\Debug\simulator.exe
+  C:\Users\User\Desktop\simulator\simulator\shaders\OceanPS.hlsl
+  C:\Users\User\Desktop\simulator\simulator\shaders\OceanVS.hlsl
+  C:\Users\User\Desktop\simulator\simulator\shaders\PlaneLesson.hlsl
+  C:\Users\User\Desktop\simulator\simulator\shaders\ScrollValidationCS.hlsl
+  C:\Users\User\Desktop\simulator\simulator\shaders\TextureLesson.hlsl
+  C:\Users\User\Desktop\simulator\simulator\shaders\WaveValidationCS.hlsl
+          6개 파일이 복사되었습니다.
+  C:\Users\User\Desktop\simulator\simulator\shaders\Frame.hlsli
+  C:\Users\User\Desktop\simulator\simulator\shaders\TextureScroll.hlsli
+  C:\Users\User\Desktop\simulator\simulator\shaders\WaterLighting.hlsli
+  C:\Users\User\Desktop\simulator\simulator\shaders\WaveMath.hlsli
+          4개 파일이 복사되었습니다.

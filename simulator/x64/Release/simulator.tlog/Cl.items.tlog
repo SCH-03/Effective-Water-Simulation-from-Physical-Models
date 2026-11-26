@@ -1,0 +1,11 @@
+C:\Users\User\Desktop\simulator\simulator\main.cpp;C:\Users\User\Desktop\simulator\simulator\x64\Release\main.obj
+C:\Users\User\Desktop\simulator\simulator\App.cpp;C:\Users\User\Desktop\simulator\simulator\x64\Release\App.obj
+C:\Users\User\Desktop\simulator\simulator\Camera.cpp;C:\Users\User\Desktop\simulator\simulator\x64\Release\Camera.obj
+C:\Users\User\Desktop\simulator\simulator\graphics\D3D11Renderer.cpp;C:\Users\User\Desktop\simulator\simulator\x64\Release\D3D11Renderer.obj
+C:\Users\User\Desktop\simulator\simulator\graphics\Shader.cpp;C:\Users\User\Desktop\simulator\simulator\x64\Release\Shader.obj
+C:\Users\User\Desktop\simulator\simulator\ocean\OceanMesh.cpp;C:\Users\User\Desktop\simulator\simulator\x64\Release\OceanMesh.obj
+C:\Users\User\Desktop\simulator\simulator\ocean\OceanSettings.cpp;C:\Users\User\Desktop\simulator\simulator\x64\Release\OceanSettings.obj
+C:\Users\User\Desktop\simulator\simulator\ocean\OceanRenderer.cpp;C:\Users\User\Desktop\simulator\simulator\x64\Release\OceanRenderer.obj
+C:\Users\User\Desktop\simulator\simulator\lessons\PlaneLesson.cpp;C:\Users\User\Desktop\simulator\simulator\x64\Release\PlaneLesson.obj
+C:\Users\User\Desktop\simulator\simulator\lessons\TextureLesson.cpp;C:\Users\User\Desktop\simulator\simulator\x64\Release\TextureLesson.obj
+C:\Users\User\Desktop\simulator\simulator\graphics\TgaImage.cpp;C:\Users\User\Desktop\simulator\simulator\x64\Release\TgaImage.obj
