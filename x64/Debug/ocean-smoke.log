@@ -14,4 +14,5 @@ PASS paused wave time with movable camera
 PASS lesson plane, wireframe, reload/failure preservation, ocean return
 PASS texture, UV debug, source reload/failure preservation
 PASS scrolling clock, pause, sample UV and source reload
+PASS bump lighting, height, normal and source reload
 PASS renderer smoke

@@ -1,6 +1,6 @@
 # Gerstner Ocean Study
 
-C++17 / Direct3D 11 / HLSL로 파도와 노멀, GPU 데이터 흐름을 단계적으로 이해하는 Windows 학습용 렌더러입니다. 외부 라이브러리와 이미지 없이 실행합니다.
+C++17 / Direct3D 11 / HLSL로 파도와 노멀, GPU 데이터 흐름을 단계적으로 이해하는 Windows 학습용 렌더러입니다. 이미지 파일은 프로젝트의 assets에 포함되어 있습니다.
 
 ## 빌드와 실행
 
@@ -10,26 +10,27 @@ Visual Studio 2022의 C++ 데스크톱 개발 도구와 Windows SDK가 필요합
 - PowerShell: `powershell -ExecutionPolicy Bypass -File build.ps1 -Configuration Debug`
 - 실행 파일: `x64/Debug/simulator.exe` 또는 `x64/Release/simulator.exe`
 
-학습 모드(0,5,6)는 프로젝트의 원본 HLSL을 직접 읽습니다. 0번은 PlaneLesson.hlsl, 5/6번은 TextureLesson.hlsl과 include한 파일입니다. HLSL 수정은 저장 후 실행하거나 프로그램 창에서 F5로 반영하며 C++ 재빌드가 필요 없습니다. 현재 x64/Debug 또는 x64/Release 실행 경로 기준의 개발용 기능입니다. 지정한 TGA는 프로젝트 assets/WaterBumps2.tga에 원본 그대로 복사되어 있습니다.
+학습 모드(0,5,6,7)는 프로젝트의 원본 HLSL을 직접 읽습니다. 0번은 PlaneLesson.hlsl, 5/6/7번은 TextureLesson.hlsl과 include한 파일입니다. HLSL 수정은 저장 후 실행하거나 프로그램 창에서 F5로 반영하며 C++ 재빌드가 필요 없습니다. 현재 x64/Debug 또는 x64/Release 실행 경로 기준의 개발용 기능입니다. 지정한 TGA는 프로젝트 assets/WaterBumps2.tga에 원본 그대로 복사되어 있습니다.
 
 기존 바다 모드(1~4)는 빌드 때 실행 파일 옆으로 복사한 shaders 폴더를 읽습니다. 두 모드 모두 현재 작업 디렉터리에 의존하지 않습니다.
 
 ## 조작
 
-실행 시 기본 화면은 6번 UV 스크롤 실습입니다. [3단계 실습](docs/lessons/03-uv-scroll-practice.md)을 먼저 보고 필요할 때 [해설](docs/lessons/03-uv-scroll-answers.md)을 확인합니다. [2단계 텍스처](docs/lessons/02-texture-practice.md)는 5번, [첫 평면 수업](docs/lessons/01-plane.md)은 0번에서 계속 사용할 수 있습니다.
+실행 시 기본 화면은 7번 [높이맵 노멀과 조명](docs/lessons/04-height-bump.md)입니다. [3단계 UV 스크롤](docs/lessons/03-uv-scroll-practice.md)은 6번, [2단계 텍스처](docs/lessons/02-texture-practice.md)는 5번, [첫 평면 수업](docs/lessons/01-plane.md)은 0번에서 계속 사용할 수 있습니다.
 
 | 키 | 기능 |
 |---|---|
 | 0 | 학습 1단계 상수색 평면 |
 | 5 | 학습 2단계 정지한 UV·텍스처 |
-| 6 | 학습 3단계 UV 스크롤, 기본 화면 |
+| 6 | 학습 3단계 UV 스크롤 |
+| 7 | 학습 4단계 정지한 높이맵 노멀과 확산 조명, 기본 화면 |
 | U | 5/6번 모드의 UV 색상 표시 토글 |
 | 1 | 평면 격자 |
 | 2 | 단일 Gerstner 파도 |
 | 3 | 다섯 파도 합성 |
 | 4 | 물 조명·하늘 반사·잔물결 |
 | G | 재질을 유지하며 평면 → 단일 → 합성 형상 순환 |
-| H / N | 높이 / 기하 노멀 색상 표시 토글 |
+| H / N | 7번: 높이 / 범프 노멀 표시 토글. 기존 바다: 높이 / 기하 노멀 표시 토글 |
 | W | 와이어프레임 토글 |
 | R | 4단계의 픽셀 잔물결 토글 |
 | Space | 6번 UV 스크롤 또는 기존 파도 정지/재개, 카메라는 계속 조작 가능 |
@@ -44,6 +45,10 @@ Visual Studio 2022의 C++ 데스크톱 개발 도구와 Windows SDK가 필요합
 [학습 2단계](docs/lessons/02-texture-practice.md)는 TextureLessonVertex → TextureLesson의 InputLayout과 Draw → TextureLesson.hlsl 순서입니다.
 
 [학습 3단계](docs/lessons/03-uv-scroll-practice.md)는 App의 누적 시간 → 80바이트 TextureLessonFrame → PS b0 → ScrollUV 순서입니다. 시간과 상수 버퍼를 정상적으로 전달하는 코드만 사용합니다.
+
+[학습 4단계](docs/lessons/04-height-bump.md)는 PS의 네 이웃 높이 샘플 → HeightBumpNormal → dot(N, L) 순서입니다. 정점 위치를 움직이지 않고 표면의 방향과 밝기를 계산합니다.
+
+코드 서식은 루트의 `.clang-format`을 기준으로 합니다. C++와 HLSL은 4칸 들여쓰기, 매개변수 사이 공백, 함수 사이 빈 줄과 중괄호 줄바꿈을 사용합니다.
 
 [한국어 렌더링 학습 문서](docs/ocean-rendering-guide.md)에 정점·인덱스·상수 버퍼 구성, Direct3D Create/Set 설정값과 이유, 파도 미분→접선→노멀, VS→PS 흐름을 설명했습니다.
 

@@ -12,15 +12,20 @@ void PlaneLesson::ReloadShaders(ID3D11Device* device, const std::filesystem::pat
     ComPtr<ID3D11VertexShader> vertexShader;
     ComPtr<ID3D11PixelShader> pixelShader;
     ComPtr<ID3D11InputLayout> inputLayout;
-    ThrowIfFailed(device->CreateVertexShader(vertexCode->GetBufferPointer(), vertexCode->GetBufferSize(), nullptr, &vertexShader), "Lesson VS");
-    ThrowIfFailed(device->CreatePixelShader(pixelCode->GetBufferPointer(), pixelCode->GetBufferSize(), nullptr, &pixelShader), "Lesson PS");
+    ThrowIfFailed(device->CreateVertexShader(vertexCode->GetBufferPointer(), vertexCode->GetBufferSize(),
+                                             nullptr, &vertexShader),
+                  "Lesson VS");
+    ThrowIfFailed(device->CreatePixelShader(pixelCode->GetBufferPointer(), pixelCode->GetBufferSize(),
+                                            nullptr, &pixelShader),
+                  "Lesson PS");
 
     // 버퍼의 바이트 해석 약속. POSITION이라는 입력에 float 3개를 전달한다.
     // slot=0, 정점 내부 offset=0, 정점마다 하나씩 읽는다.
     const D3D11_INPUT_ELEMENT_DESC position = {
-        "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0
-    };
-    ThrowIfFailed(device->CreateInputLayout(&position, 1, vertexCode->GetBufferPointer(), vertexCode->GetBufferSize(), &inputLayout), "Lesson layout");
+        "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0};
+    ThrowIfFailed(device->CreateInputLayout(&position, 1, vertexCode->GetBufferPointer(),
+                                            vertexCode->GetBufferSize(), &inputLayout),
+                  "Lesson layout");
     // 전부 성공한 다음 교체하므로 F5 실패 시 기존 셰이더가 유지된다.
     vs_ = vertexShader;
     ps_ = pixelShader;
@@ -81,7 +86,8 @@ void PlaneLesson::Initialize(ID3D11Device* device, const std::filesystem::path& 
     ThrowIfFailed(device->CreateBlendState(&blend, &blend_), "Lesson blend");
 }
 
-void PlaneLesson::Draw(ID3D11DeviceContext* context, const DirectX::XMFLOAT4X4& viewProjection, bool wireframe)
+void PlaneLesson::Draw(ID3D11DeviceContext* context, const DirectX::XMFLOAT4X4& viewProjection,
+                       bool wireframe)
 {
     D3D11_MAPPED_SUBRESOURCE mapped{};
     ThrowIfFailed(context->Map(frame_.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped), "Lesson camera update");
@@ -90,7 +96,7 @@ void PlaneLesson::Draw(ID3D11DeviceContext* context, const DirectX::XMFLOAT4X4& 
 
     // IA: 어디서 읽는가(VB), 어떻게 읽는가(layout/stride), 어떻게 연결하는가(IB).
     UINT stride = sizeof(OceanVertex); // 다음 정점까지 12바이트
-    UINT offset = 0;                  // 버퍼 처음부터 읽음
+    UINT offset = 0;                   // 버퍼 처음부터 읽음
     auto* vertexBuffer = vertices_.Get();
     auto* constants = frame_.Get();
     context->IASetInputLayout(layout_.Get());

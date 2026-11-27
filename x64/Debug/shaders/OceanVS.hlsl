@@ -1,4 +1,5 @@
 #include "WaveMath.hlsli"
+
 OceanVSOutput main(float3 position : POSITION)
 {
     WaveSample wave = EvaluateWaves(position.xz, cameraPositionAndTime.w);

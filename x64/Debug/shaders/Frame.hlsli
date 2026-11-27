@@ -1,10 +1,12 @@
 #ifndef OCEAN_FRAME
 #define OCEAN_FRAME
+
 struct WaveGPU
 {
     float4 directionAmplitudeLength;
     float4 steepnessPhasePadding;
 };
+
 // OceanSettings.h의 FrameConstants와 같은 순서/크기. float4 하나는 16바이트.
 cbuffer FrameConstants : register(b0)
 {
@@ -15,6 +17,7 @@ cbuffer FrameConstants : register(b0)
     uint4 waveControls;
     WaveGPU waves[8];
 };
+
 struct OceanVSOutput
 {
     float4 clipPosition : SV_POSITION;
