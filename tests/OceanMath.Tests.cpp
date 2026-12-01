@@ -172,7 +172,7 @@ int wmain(int argc, wchar_t** argv)
                                                         nullptr, &shader)),
                   "Bump validation CS");
             D3D11_BUFFER_DESC desc{};
-            desc.ByteWidth = 6 * sizeof(XMFLOAT4);
+            desc.ByteWidth = 8 * sizeof(XMFLOAT4);
             desc.Usage = D3D11_USAGE_DEFAULT;
             desc.BindFlags = D3D11_BIND_UNORDERED_ACCESS;
             desc.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;
@@ -181,7 +181,7 @@ int wmain(int argc, wchar_t** argv)
             Check(SUCCEEDED(device->CreateBuffer(&desc, nullptr, &result)), "Bump output buffer");
             D3D11_UNORDERED_ACCESS_VIEW_DESC viewDesc{};
             viewDesc.ViewDimension = D3D11_UAV_DIMENSION_BUFFER;
-            viewDesc.Buffer.NumElements = 6;
+            viewDesc.Buffer.NumElements = 8;
             ComPtr<ID3D11UnorderedAccessView> view;
             Check(SUCCEEDED(device->CreateUnorderedAccessView(result.Get(), &viewDesc, &view)),
                   "Bump output view");
@@ -200,7 +200,7 @@ int wmain(int argc, wchar_t** argv)
             context->CopyResource(staging.Get(), result.Get());
             D3D11_MAPPED_SUBRESOURCE mapped{};
             Check(SUCCEEDED(context->Map(staging.Get(), 0, D3D11_MAP_READ, 0, &mapped)), "Read bump results");
-            XMFLOAT4 normals[6];
+            XMFLOAT4 normals[8];
             memcpy(normals, mapped.pData, sizeof(normals));
             context->Unmap(staging.Get(), 0);
             const XMFLOAT3 expected[] = {{0, 1, 0}, {-1, 20, 0}, {0, 40, 1},
@@ -213,7 +213,13 @@ int wmain(int argc, wchar_t** argv)
                 Check(XMVectorGetX(XMVector3Dot(actual, reference)) > 0.99999f,
                       "Bump normal slope, axis or tiling mismatch");
             }
-            std::cout << "PASS HLSL bump normals: flat, U/V slopes, zero strength, tiling, tilted base\n";
+            Check(Near(normals[6].x, 1.0f) && Near(normals[6].y, 0.64f) && Near(normals[6].z, 0.0f) &&
+                      Near(normals[6].w, 0.0f),
+                  "Specular alignment, viewing angle or backface gating");
+            Check(Near(normals[7].x, 0.02f) && Near(normals[7].y, 1.0f) && Near(normals[7].z, 0.050625f) &&
+                      Near(normals[7].w, 0.02f),
+                  "Fresnel normal/grazing/intermediate/clamped input fixtures");
+            std::cout << "PASS HLSL bump normals, specular and Fresnel fixtures\n";
         }
         {
             // 실제 HLSL 함수를 실행해 UV의 단위/부호/시간 의존성을 검사한다.
@@ -304,7 +310,24 @@ int wmain(int argc, wchar_t** argv)
         CompileShader(directory / L"TextureLesson.hlsl", "PSScrollUV", "ps_5_0");
         CompileShader(directory / L"TextureLesson.hlsl", "PSBumpHeight", "ps_5_0");
         CompileShader(directory / L"TextureLesson.hlsl", "PSBumpNormal", "ps_5_0");
-        CompileShader(directory / L"TextureLesson.hlsl", "PSBumpLighting", "ps_5_0");
+        const auto bumpPS = CompileShader(directory / L"TextureLesson.hlsl", "PSBumpLighting", "ps_5_0");
+        ComPtr<ID3D11ShaderReflection> bumpReflection;
+        Check(SUCCEEDED(D3DReflect(bumpPS->GetBufferPointer(), bumpPS->GetBufferSize(),
+                                   __uuidof(ID3D11ShaderReflection), &bumpReflection)),
+              "Moving bump reflection");
+        D3D11_SHADER_BUFFER_DESC bumpBuffer{};
+        auto* bumpBlock = bumpReflection->GetConstantBufferByName("TextureFrame");
+        Check(SUCCEEDED(bumpBlock->GetDesc(&bumpBuffer)) && bumpBuffer.Size == sizeof(TextureLessonFrame),
+              "Moving bump must use the shared 96-byte frame");
+        D3D11_SHADER_VARIABLE_DESC bumpVariable{};
+        Check(SUCCEEDED(bumpBlock->GetVariableByName("scrollTimeSpeedTiling")->GetDesc(&bumpVariable)) &&
+                  bumpVariable.StartOffset == 64 && bumpVariable.Size == 16,
+              "Moving bump must read time, speed and tiling at offset 64");
+        D3D11_SHADER_INPUT_BIND_DESC bumpBinding{};
+        Check(SUCCEEDED(bumpReflection->GetResourceBindingDescByName("TextureFrame", &bumpBinding)) &&
+                  bumpBinding.BindPoint == 0,
+              "Moving bump must read PS b0");
+        std::cout << "PASS moving bump shader frame, offset and PS b0\n";
         ComPtr<ID3D11ShaderReflection> scrollReflection;
         Check(SUCCEEDED(D3DReflect(scrollPS->GetBufferPointer(), scrollPS->GetBufferSize(),
                                    __uuidof(ID3D11ShaderReflection), &scrollReflection)),
@@ -322,7 +345,24 @@ int wmain(int argc, wchar_t** argv)
         Check(SUCCEEDED(scrollReflection->GetResourceBindingDescByName("TextureFrame", &scrollBinding)) &&
                   scrollBinding.BindPoint == 0,
               "PS scroll b0 binding");
-        std::cout << "PASS scroll shader 80-byte frame, offset 64 and PS b0\n";
+        std::cout << "PASS scroll shader 96-byte frame, offset 64 and PS b0\n";
+        const auto specularPS =
+            CompileShader(directory / L"TextureLesson.hlsl", "PSSpecularLighting", "ps_5_0");
+        CompileShader(directory / L"TextureLesson.hlsl", "PSFresnelLighting", "ps_5_0");
+        CompileShader(directory / L"TextureLesson.hlsl", "PSFresnelReflectance", "ps_5_0");
+        ComPtr<ID3D11ShaderReflection> specularReflection;
+        Check(SUCCEEDED(D3DReflect(specularPS->GetBufferPointer(), specularPS->GetBufferSize(),
+                                   __uuidof(ID3D11ShaderReflection), &specularReflection)),
+              "Specular reflection");
+        auto* specularBlock = specularReflection->GetConstantBufferByName("TextureFrame");
+        D3D11_SHADER_VARIABLE_DESC cameraVariable{};
+        Check(SUCCEEDED(specularBlock->GetVariableByName("cameraPosition")->GetDesc(&cameraVariable)) &&
+                  cameraVariable.StartOffset == 80 && cameraVariable.Size == 16,
+              "Specular camera must start at offset 80");
+        D3D11_SHADER_BUFFER_DESC specularBuffer{};
+        Check(SUCCEEDED(specularBlock->GetDesc(&specularBuffer)) &&
+                  specularBuffer.Size == sizeof(TextureLessonFrame),
+              "Specular CPU/HLSL frame size");
         ComPtr<ID3D11ShaderReflection> textureReflection;
         Check(SUCCEEDED(D3DReflect(texturePS->GetBufferPointer(), texturePS->GetBufferSize(),
                                    __uuidof(ID3D11ShaderReflection), &textureReflection)),

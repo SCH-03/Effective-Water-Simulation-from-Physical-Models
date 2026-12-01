@@ -1,6 +1,8 @@
 # 학습 4단계 높이맵에서 노멀과 조명 계산하기
 
-실행하면 7번 모드가 열립니다. 이번에는 정지한 물 표면에 작은 요철의 조명을 표시합니다. 기존 네 정점과 여섯 인덱스는 그대로이며, 노멀은 PS에서 픽셀마다 계산합니다. 이미지를 사용한 높이맵 범프 매핑 단계입니다.
+현재 버전 안내: 기본 화면은 9번 [정반사 단계](06-specular.md)입니다. 아래 설명은 이 단계에서 도입한 계산을 기준으로 하며, 공유 TextureLesson 상수 버퍼는 이후 카메라 데이터가 추가되어 현재 96바이트입니다.
+
+7번을 누르면 정지한 범프 모드가 열립니다. 움직이는 범프맵은 8번입니다. 이번에는 정지한 물 표면에 작은 요철의 조명을 표시합니다. 기존 네 정점과 여섯 인덱스는 그대로이며, 노멀은 PS에서 픽셀마다 계산합니다. 이미지를 사용한 높이맵 범프 매핑 단계입니다.
 
 | 키 | 화면 |
 |---|---|
@@ -11,7 +13,7 @@
 | F5 | 저장한 원본 HLSL을 다시 컴파일 |
 | 5 / 6 | 이전 정지 텍스처 / UV 스크롤 |
 
-H와 N은 다른 화면으로 바로 전환할 수도 있습니다. 이번 7번은 시간을 사용하지 않습니다. Space 정지는 6번과 기존 바다 모드에서 사용합니다.
+H와 N은 다른 화면으로 바로 전환할 수도 있습니다. 7번은 시간 0을 전달해 정지 상태를 유지합니다. Space 정지는 6/8번과 기존 바다 모드에서 사용합니다.
 
 ## 읽을 순서
 
@@ -30,7 +32,7 @@ WaterBumps2.tga는 RGB 노멀맵이 아닙니다. R 채널에 높이 형태의 �
 
 ```hlsl
 float2 texelUV = 1.0 / float2(width, height);
-float2 sampleUV = input.uv * BumpTiling;
+float2 sampleUV = ScrollUV(input.uv, scrollTimeSpeedTiling); // 7번은 시간 0
 ```
 
 sampleUV에서 U를 한 텍셀 빼고 더하면 왼쪽·오른쪽 높이, V를 빼고 더하면 위쪽·아래쪽 높이를 얻습니다. 경계 밖은 기존 WRAP 샘플러가 반복해서 읽습니다. Sample은 기존 선형 필터와 밉맵을 사용하므로 화면에서는 필터링한 높이를 읽습니다. 멀리서는 요철이 약해질 수 있습니다.
@@ -40,7 +42,7 @@ sampleUV에서 U를 한 텍셀 빼고 더하면 왼쪽·오른쪽 높이, V를 �
 왼쪽 높이가 0.4, 오른쪽이 0.6이라면 오른쪽으로 갈수록 높아집니다. 기울기는 높이 차이를 두 지점 사이 거리로 나눈 값입니다.
 
 ```hlsl
-float dHeightDU = (right - left) / (2.0 * texelUV.x) * BumpTiling;
+float dHeightDU = (right - left) / (2.0 * texelUV.x) * scrollTimeSpeedTiling.w;
 ```
 
 현재 점의 양옆을 한 텍셀씩 떨어져 읽었으므로 전체 간격은 두 텍셀입니다. 이 방식을 중앙차분이라고 합니다. 미분 공식을 아는 함수 대신 이미지의 이웃 값으로 기울기를 근사합니다.
@@ -105,7 +107,7 @@ N과 L이 같은 방향이면 밝아지고 직각이면 확산광은 0입니다.
 | 정점/인덱스 버퍼 | 기존 위치+UV, stride 20바이트, 인덱스 6개 재사용 |
 | InputLayout | POSITION offset 0, TEXCOORD offset 12 유지 |
 | VS 출력 | UV 외에 worldPosition 추가. 정점 버퍼에 속성을 추가한 것은 아님 |
-| 상수 버퍼 | 기존 80바이트 유지. VS b0의 행렬 사용. 7번 PS는 시간값을 사용하지 않음 |
+| 상수 버퍼 | 기존 80바이트 유지. VS b0의 행렬 사용. PS b0의 반복 수와 시간 0 사용 |
 | 텍스처/SRV | 기존 RGBA8_UNORM 높이 이미지, PS t0 |
 | 샘플러 | 기존 선형 필터/밉맵/WRAP, PS s0 |
 | PS | PSBumpLighting / PSBumpHeight / PSBumpNormal 선택 |
@@ -115,6 +117,6 @@ N과 L이 같은 방향이면 밝아지고 직각이면 확산광은 0입니다.
 
 ## 값을 바꿔서 볼 위치
 
-TextureLesson.hlsl의 BumpHeightScale은 요철 강도, BumpTiling은 반복 수입니다. PSBumpLighting의 toLight는 빛 방향, waterColor는 물의 기본색입니다. HLSL을 저장하고 프로그램 창에서 F5를 누르면 반영됩니다.
+TextureLesson.hlsl의 BumpHeightScale은 요철 강도입니다. 반복 수는 TextureLesson.cpp의 scrollTimeSpeedTiling.w에 전달하는 4.0f입니다. PSBumpLighting의 toLight는 빛 방향, waterColor는 물의 기본색입니다. HLSL을 저장하고 프로그램 창에서 F5를 누르면 반영됩니다.
 
 검사용 BumpValidationCS.hlsl은 같은 노멀 함수를 GPU에서 실행해 알려진 경사의 결과와 비교하는 자동 검사 전용입니다. 실제 그리기 경로에 CS가 추가된 것은 아닙니다.

@@ -2,10 +2,13 @@ cbuffer TextureFrame : register(b0)
 {
     row_major float4x4 viewProjection;
     float4 scrollTimeSpeedTiling; // 초, U속도, V속도, 반복 수
+    float4 cameraPosition;        // xyz: 월드 카메라 위치, w: 미사용
 };
 
 #include "TextureScroll.hlsli"
 #include "HeightBump.hlsli"
+#include "LessonSpecular.hlsli"
+#include "WaterFresnel.hlsli"
 
 Texture2D heightImage : register(t0);
 SamplerState heightSampler : register(s0);
@@ -31,7 +34,7 @@ float4 PSTexture(PlaneOutput input) : SV_TARGET
     float2 tiledUV = input.uv * 4.0; // 0..1 밖의 좌표는 sampler의 WRAP/CLAMP 영향을 받음
     float4 pixel = heightImage.Sample(heightSampler, tiledUV);
 
-    // 첫 관찰 과제: 원본 RGB를 그대로 표시한다. 왜 붉은색인지 채널을 확인해 보자.
+    // 원본의 R 채널에 높이값이 있고 G/B는 0이므로 붉은색 패턴으로 표시된다.
     return float4(pixel.rgb, 1);
 }
 
@@ -56,16 +59,15 @@ float4 PSScrollUV(PlaneOutput input) : SV_TARGET
     return float4(frac(sampleUV), 0, 1);
 }
 
-// 7번 모드: 시간을 사용하지 않고, 정지한 높이맵부터 살펴본다.
-static const float BumpTiling = 4.0;
+// 7번은 시간 0, 8번은 누적 시간을 받아 같은 PS로 정지/이동 표면을 그린다.
 static const float BumpHeightScale = 0.08; // R 값 1.0을 8cm 높이로 해석
 
 float3 ReadBumpNormal(PlaneOutput input)
 {
     uint width, height;
-    heightImage.GetDimensions(width, height);       // 텍스쳐의 가로 세로값 가져오기 ex) 1k -> 1024, 1024
-    float2 texelUV = 1.0 / float2(width, height);   // 텍셀 하나 크기 구하기
-    float2 sampleUV = input.uv * BumpTiling;        // 이미지 타일링
+    heightImage.GetDimensions(width, height);     // 텍스쳐의 가로 세로값 가져오기 ex) 1k -> 1024, 1024
+    float2 texelUV = 1.0 / float2(width, height); // 텍셀 하나 크기 구하기
+    float2 sampleUV = ScrollUV(input.uv, scrollTimeSpeedTiling); // 타일링 + 속도 × 시간
 
     // 텍셀 단위로 현재 픽셀 기준 상하좌우의 픽셀값을 가져옴.
     float left = heightImage.Sample(heightSampler, sampleUV - float2(texelUV.x, 0.0)).r;
@@ -83,12 +85,15 @@ float3 ReadBumpNormal(PlaneOutput input)
     float3 tangentU = (positionDX * uvDY.y - positionDY * uvDX.y) / determinant;
     float3 tangentV = (positionDY * uvDX.x - positionDX * uvDY.x) / determinant;
 
-    return HeightBumpNormal(float4(left, right, top, bottom), texelUV, BumpTiling, BumpHeightScale, tangentU, tangentV);
+    // 시간 오프셋은 한 프레임 안에서 일정하므로 공간 기울기에는 반복 수만 곱한다.
+    return HeightBumpNormal(float4(left, right, top, bottom), texelUV, scrollTimeSpeedTiling.w,
+                            BumpHeightScale, tangentU, tangentV);
 }
 
 float4 PSBumpHeight(PlaneOutput input) : SV_TARGET
 {
-    float height = heightImage.Sample(heightSampler, input.uv * BumpTiling).r;
+    float2 sampleUV = ScrollUV(input.uv, scrollTimeSpeedTiling);
+    float height = heightImage.Sample(heightSampler, sampleUV).r;
     return float4(height, height, height, 1.0);
 }
 
@@ -99,15 +104,68 @@ float4 PSBumpNormal(PlaneOutput input) : SV_TARGET
     return float4(normal * 0.5 + 0.5, 1.0);
 }
 
-float4 PSBumpLighting(PlaneOutput input) : SV_TARGET
+float3 BumpDiffuseColor(float3 normal)
 {
-    float3 normal = ReadBumpNormal(input);
     float3 toLight = normalize(float3(-0.45, 0.72, 0.38));
     float diffuse = saturate(dot(normal, toLight));
     float3 waterColor = float3(0.02, 0.22, 0.30);
-    float3 linearColor = waterColor * (0.15 + 0.85 * diffuse);
+    return waterColor * (0.15 + 0.85 * diffuse);
+}
 
+float4 DisplayLessonColor(float3 linearColor)
+{
     // 현재 RTV는 UNORM이므로 선형 조명 결과를 여기서 한 번 sRGB로 인코딩한다.
-    float3 displayColor = lerp(12.92 * linearColor, 1.055 * pow(linearColor, 1.0 / 2.4) - 0.055, step(0.0031308, linearColor));
+    float3 displayColor =
+        lerp(12.92 * linearColor, 1.055 * pow(linearColor, 1.0 / 2.4) - 0.055, step(0.0031308, linearColor));
     return float4(displayColor, 1.0);
+}
+
+float4 PSBumpLighting(PlaneOutput input) : SV_TARGET
+{
+    float3 normal = ReadBumpNormal(input);
+    return DisplayLessonColor(BumpDiffuseColor(normal));
+}
+
+// 9번 모드: 기존 확산광에 카메라 방향에 따라 달라지는 흰색 정반사를 더한다.
+float4 PSSpecularLighting(PlaneOutput input) : SV_TARGET
+{
+    float3 normal = ReadBumpNormal(input);
+    float3 toLight = normalize(float3(-0.45, 0.72, 0.38));
+    float3 toView = normalize(cameraPosition.xyz - input.worldPosition);
+
+    float shininess = 64.0; // 높을수록 반짝임이 좁아진다.
+    float strength = 0.75;
+    float specular = BlinnPhongSpecular(normal, toLight, toView, shininess);
+    float3 linearColor = BumpDiffuseColor(normal) + float3(1.0, 1.0, 1.0) * specular * strength;
+    return DisplayLessonColor(linearColor);
+}
+
+// 환경 반사에 사용할 시선 기준 반사율을 데이터 값 그대로 표시한다.
+float4 PSFresnelReflectance(PlaneOutput input) : SV_TARGET
+{
+    float3 normal = ReadBumpNormal(input);
+    float3 toView = normalize(cameraPosition.xyz - input.worldPosition);
+    float reflectance = SchlickFresnel(dot(normal, toView), WaterF0);
+    return float4(reflectance, reflectance, reflectance, 1.0);
+}
+
+float4 PSFresnelLighting(PlaneOutput input) : SV_TARGET
+{
+    float3 normal = ReadBumpNormal(input);
+    float3 toLight = normalize(float3(-0.45, 0.72, 0.38));
+    float3 toView = normalize(cameraPosition.xyz - input.worldPosition);
+
+    // N·V: 환경 반사와 수면 기본색을 나누는 간단한 시선 기준 가중치.
+    float viewFresnel = SchlickFresnel(dot(normal, toView), WaterF0);
+
+    // V·H: 직접광이 반사되는 미세면에 대한 입사각. N·V와 구분한다.
+    float3 halfway = toLight + toView;
+    halfway *= rsqrt(max(dot(halfway, halfway), 0.000001));
+    float directFresnel = SchlickFresnel(dot(toView, halfway), WaterF0);
+    float highlight = BlinnPhongSpecular(normal, toLight, toView, 64.0);
+
+    float3 surfaceColor = BumpDiffuseColor(normal) * (1.0 - viewFresnel);
+    float3 directReflection = float3(1.0, 1.0, 1.0) * highlight * 0.75 * directFresnel;
+    // 환경 반사색은 새로 만들지 않는다. 엔진의 선형 환경 반사 결과와 연결한다.
+    return DisplayLessonColor(surfaceColor + directReflection);
 }

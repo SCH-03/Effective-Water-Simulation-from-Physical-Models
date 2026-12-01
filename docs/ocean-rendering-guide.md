@@ -2,7 +2,7 @@
 
 이 문서는 `simulator/` 안의 실제 C++/HLSL 구현을 설명합니다. 모든 좌표는 Y-up 왼손 좌표계, 길이는 미터, 시간은 초입니다. 이 버전은 유한한 격자 위에 파도를 합성하는 학습용 렌더러입니다.
 
-기본 화면은 7번 [학습 4단계 높이맵 노멀과 조명](lessons/04-height-bump.md)입니다. [학습 3단계 UV 스크롤](lessons/03-uv-scroll-practice.md)은 6번, [학습 2단계](lessons/02-texture-practice.md)는 5번, [학습 1단계](lessons/01-plane.md)는 0번에서 볼 수 있습니다. 아래 설명은 1~4 키로 선택하는 기존 바다 모드 기준입니다.
+기본 화면은 F6 [학습 7단계 프레넬](lessons/07-fresnel.md)입니다. 이전 정반사는 9번입니다. 확산광만 있는 잔물결은 8번입니다. 정지한 범프 조명은 7번입니다. [학습 3단계 UV 스크롤](lessons/03-uv-scroll-practice.md)은 6번, [학습 2단계](lessons/02-texture-practice.md)는 5번, [학습 1단계](lessons/01-plane.md)는 0번에서 볼 수 있습니다. 아래 설명은 1~4 키로 선택하는 기존 바다 모드 기준입니다.
 
 ## 1. 먼저 화면에서 확인하기
 

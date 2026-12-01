@@ -97,9 +97,26 @@ LRESULT App::HandleMessage(HWND window, UINT message, WPARAM key, LPARAM data)
             lessonMode_ = true;
             lessonStep_ = 4;
         }
-        if (lessonMode_ && lessonStep_ == 4 && key == 'H')
+        if (key == '8')
+        {
+            lessonMode_ = true;
+            lessonStep_ = 5;
+        }
+        if (key == '9')
+        {
+            lessonMode_ = true;
+            lessonStep_ = 6;
+        }
+        if (key == VK_F6)
+        {
+            lessonMode_ = true;
+            lessonStep_ = 7;
+        }
+        if (lessonMode_ && lessonStep_ >= 4 && key == 'F')
+            bumpDisplay_ = bumpDisplay_ == 3 ? 0 : 3;
+        if (lessonMode_ && lessonStep_ >= 4 && key == 'H')
             bumpDisplay_ = bumpDisplay_ == 1 ? 0 : 1;
-        if (lessonMode_ && lessonStep_ == 4 && key == 'N')
+        if (lessonMode_ && lessonStep_ >= 4 && key == 'N')
             bumpDisplay_ = bumpDisplay_ == 2 ? 0 : 2;
         if (lessonMode_ && (lessonStep_ == 2 || lessonStep_ == 3) && key == 'U')
             showUV_ = !showUV_;
@@ -121,7 +138,7 @@ LRESULT App::HandleMessage(HWND window, UINT message, WPARAM key, LPARAM data)
             wireframe_ = !wireframe_;
         if (!lessonMode_ && key == 'R')
             ripples_ = !ripples_;
-        if ((!lessonMode_ || lessonStep_ == 3) && key == VK_SPACE)
+        if ((!lessonMode_ || lessonStep_ == 3 || lessonStep_ >= 5) && key == VK_SPACE)
             paused_ = !paused_;
         if (key == VK_ESCAPE)
             DestroyWindow(window);
@@ -167,17 +184,26 @@ void App::UpdateTitle()
             title = L"Lesson 3 | 6: UV Scroll  5: Static  U: Sample UV  Space: Pause  F5: Reload";
         else
         {
-            title = L"Lesson 4 | 7: Bump  H: Height  N: Normal  W: Wire  F5: Reload";
+            title =
+                lessonStep_ == 4
+                    ? L"Lesson 4 | 7: Static bump  8: Moving bump  H: Height  N: Normal  F5: Reload"
+                    : L"Lesson 5 | 8: Moving bump  7: Static  Space: Pause  H: Height  N: Normal  F5: Reload";
+            if (lessonStep_ == 6)
+                title = L"Lesson 6 | 9: Specular  8: Diffuse  Space: Pause  H: Height  N: Normal  F5: Reload";
+            if (lessonStep_ == 7)
+                title = L"Lesson 7 | F6: Fresnel  9: Specular  F: Reflectance  Space: Pause  F5: Reload";
             if (bumpDisplay_ == 1)
                 title += L" | HEIGHT";
             else if (bumpDisplay_ == 2)
                 title += L" | NORMAL";
+            else if (bumpDisplay_ == 3)
+                title += L" | FRESNEL REFLECTANCE";
             else
                 title += L" | LIGHTING";
         }
         if ((lessonStep_ == 2 || lessonStep_ == 3) && showUV_)
             title += L" | UV DEBUG";
-        if (lessonStep_ == 3 && paused_)
+        if ((lessonStep_ == 3 || lessonStep_ >= 5) && paused_)
             title += L" | PAUSED";
         if (wireframe_)
             title += L" | WIRE";
@@ -214,10 +240,17 @@ void App::DrawFrame(float dt)
             planeLesson_.Draw(renderer_.Context(), viewProjection, wireframe_);
         else
         {
-            if (lessonStep_ == 3 && !paused_)
+            bool scrolling = lessonStep_ == 3 || lessonStep_ >= 5;
+            bool bumpMapping = lessonStep_ >= 4;
+            if (scrolling && !paused_)
                 scrollTime_ += dt; // 이전 프레임 이후 경과한 초를 누적
-            textureLesson_.Draw(renderer_.Context(), viewProjection, wireframe_, showUV_, lessonStep_ == 3,
-                                scrollTime_, lessonStep_ == 4, bumpDisplay_);
+            LessonLighting lighting = LessonLighting::Diffuse;
+            if (lessonStep_ == 6)
+                lighting = LessonLighting::Specular;
+            else if (lessonStep_ == 7)
+                lighting = LessonLighting::Fresnel;
+            textureLesson_.Draw(renderer_.Context(), viewProjection, camera_.Position(), wireframe_, showUV_,
+                                scrolling, scrollTime_, bumpMapping, bumpDisplay_, lighting);
         }
         return;
     }
@@ -462,7 +495,87 @@ int App::Run(HINSTANCE instance, bool smokeTest)
                 throw std::runtime_error("Bump lighting return failed.");
             DrawFrame(2);
             renderer_.SaveCapture(ExecutableDirectory() / L"captures" / L"20-bump-static.png");
-            log << "PASS bump lighting, height, normal and source reload\nPASS renderer smoke\n";
+            log << "PASS bump lighting, height, normal and source reload\n";
+            SendMessageW(window_, WM_KEYDOWN, '8', 0);
+            if (!lessonMode_ || lessonStep_ != 5)
+                throw std::runtime_error("Moving bump key failed.");
+            scrollTime_ = 0;
+            if (paused_)
+                SendMessageW(window_, WM_KEYDOWN, VK_SPACE, 0);
+            DrawFrame(0);
+            renderer_.SaveCapture(ExecutableDirectory() / L"captures" / L"21-moving-bump-start.png");
+            DrawFrame(2);
+            renderer_.SaveCapture(ExecutableDirectory() / L"captures" / L"22-moving-bump-after.png");
+            SendMessageW(window_, WM_KEYDOWN, VK_SPACE, 0);
+            const float bumpBeforePause = scrollTime_;
+            DrawFrame(1);
+            if (scrollTime_ != bumpBeforePause)
+                throw std::runtime_error("Moving bump pause failed.");
+            renderer_.SaveCapture(ExecutableDirectory() / L"captures" / L"23-moving-bump-paused.png");
+            SendMessageW(window_, WM_KEYDOWN, VK_SPACE, 0);
+            DrawFrame(1);
+            renderer_.SaveCapture(ExecutableDirectory() / L"captures" / L"24-moving-bump-resumed.png");
+            SendMessageW(window_, WM_KEYDOWN, 'H', 0);
+            if (bumpDisplay_ != 1)
+                throw std::runtime_error("Moving bump height key failed.");
+            DrawFrame(0);
+            renderer_.SaveCapture(ExecutableDirectory() / L"captures" / L"25-moving-bump-height.png");
+            SendMessageW(window_, WM_KEYDOWN, 'N', 0);
+            if (bumpDisplay_ != 2)
+                throw std::runtime_error("Moving bump normal key failed.");
+            DrawFrame(0);
+            renderer_.SaveCapture(ExecutableDirectory() / L"captures" / L"26-moving-bump-normal.png");
+            SendMessageW(window_, WM_KEYDOWN, VK_F5, 0);
+            DrawFrame(0);
+            renderer_.CheckDebugMessages();
+            SendMessageW(window_, WM_KEYDOWN, 'N', 0);
+            SendMessageW(window_, WM_KEYDOWN, '7', 0);
+            DrawFrame(0);
+            renderer_.SaveCapture(ExecutableDirectory() / L"captures" / L"27-static-bump-return.png");
+            log << "PASS moving bump time, pause/resume, displays, reload and static return\n";
+            SendMessageW(window_, WM_KEYDOWN, '9', 0);
+            if (!lessonMode_ || lessonStep_ != 6)
+                throw std::runtime_error("Specular lesson key failed.");
+            scrollTime_ = 0;
+            DrawFrame(0);
+            renderer_.SaveCapture(ExecutableDirectory() / L"captures" / L"28-specular-start.png");
+            DrawFrame(2);
+            renderer_.SaveCapture(ExecutableDirectory() / L"captures" / L"29-specular-after.png");
+            SendMessageW(window_, WM_KEYDOWN, VK_SPACE, 0);
+            const float specularTime = scrollTime_;
+            DrawFrame(1);
+            if (scrollTime_ != specularTime)
+                throw std::runtime_error("Specular time did not pause.");
+            renderer_.SaveCapture(ExecutableDirectory() / L"captures" / L"30-specular-paused.png");
+            camera_.Orbit(80, 0);
+            DrawFrame(0);
+            renderer_.SaveCapture(ExecutableDirectory() / L"captures" / L"31-specular-orbit.png");
+            camera_.Orbit(-80, 0);
+            SendMessageW(window_, WM_KEYDOWN, VK_F5, 0);
+            DrawFrame(0);
+            renderer_.CheckDebugMessages();
+            log << "PASS specular lesson, animation, pause, camera and reload\n";
+            SendMessageW(window_, WM_KEYDOWN, VK_F6, 0);
+            if (!lessonMode_ || lessonStep_ != 7)
+                throw std::runtime_error("Fresnel lesson key failed.");
+            scrollTime_ = 0;
+            DrawFrame(0);
+            renderer_.SaveCapture(ExecutableDirectory() / L"captures" / L"32-fresnel-lighting.png");
+            SendMessageW(window_, WM_KEYDOWN, 'F', 0);
+            if (bumpDisplay_ != 3)
+                throw std::runtime_error("Fresnel reflectance key failed.");
+            DrawFrame(0);
+            renderer_.SaveCapture(ExecutableDirectory() / L"captures" / L"33-fresnel-reflectance.png");
+            SendMessageW(window_, WM_KEYDOWN, 'F', 0);
+            DrawFrame(1);
+            renderer_.SaveCapture(ExecutableDirectory() / L"captures" / L"34-fresnel-paused.png");
+            SendMessageW(window_, WM_KEYDOWN, VK_SPACE, 0);
+            DrawFrame(2);
+            renderer_.SaveCapture(ExecutableDirectory() / L"captures" / L"35-fresnel-moving.png");
+            SendMessageW(window_, WM_KEYDOWN, VK_F5, 0);
+            DrawFrame(0);
+            renderer_.CheckDebugMessages();
+            log << "PASS Fresnel lesson, reflectance display, pause and motion\nPASS renderer smoke\n";
             DestroyWindow(window_);
         }
         if (IsIconic(window_))

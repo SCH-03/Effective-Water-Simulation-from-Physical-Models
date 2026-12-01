@@ -17,11 +17,17 @@ void TextureLesson::ReloadShaders(ID3D11Device* device, const std::filesystem::p
     const auto bumpCode = CompileShader(shaders / L"TextureLesson.hlsl", "PSBumpLighting", "ps_5_0");
     const auto bumpHeightCode = CompileShader(shaders / L"TextureLesson.hlsl", "PSBumpHeight", "ps_5_0");
     const auto bumpNormalCode = CompileShader(shaders / L"TextureLesson.hlsl", "PSBumpNormal", "ps_5_0");
+    const auto specularCode = CompileShader(shaders / L"TextureLesson.hlsl", "PSSpecularLighting", "ps_5_0");
+    const auto fresnelCode = CompileShader(shaders / L"TextureLesson.hlsl", "PSFresnelLighting", "ps_5_0");
+    const auto reflectanceCode =
+        CompileShader(shaders / L"TextureLesson.hlsl", "PSFresnelReflectance", "ps_5_0");
 
     // 컴파일 한 셰이더 코드를 저장
     ComPtr<ID3D11VertexShader> vertex;
     ComPtr<ID3D11PixelShader> texture, uv, scroll, scrollUV;
     ComPtr<ID3D11PixelShader> bump, bumpHeight, bumpNormal;
+    ComPtr<ID3D11PixelShader> specular;
+    ComPtr<ID3D11PixelShader> fresnel, reflectance;
     ThrowIfFailed(device->CreateVertexShader(vertexCode->GetBufferPointer(), vertexCode->GetBufferSize(),
                                              nullptr, &vertex),
                   "Texture lesson VS");
@@ -47,6 +53,17 @@ void TextureLesson::ReloadShaders(ID3D11Device* device, const std::filesystem::p
                                             bumpNormalCode->GetBufferSize(), nullptr, &bumpNormal),
                   "Bump normal PS");
 
+    ThrowIfFailed(device->CreatePixelShader(specularCode->GetBufferPointer(), specularCode->GetBufferSize(),
+                                            nullptr, &specular),
+                  "Specular lesson PS");
+
+    ThrowIfFailed(device->CreatePixelShader(fresnelCode->GetBufferPointer(), fresnelCode->GetBufferSize(),
+                                            nullptr, &fresnel),
+                  "Fresnel lesson PS");
+    ThrowIfFailed(device->CreatePixelShader(reflectanceCode->GetBufferPointer(),
+                                            reflectanceCode->GetBufferSize(), nullptr, &reflectance),
+                  "Fresnel reflectance PS");
+
     // 인풋레이아웃 생성
     // CPU 구조체의 position/uv와 VS의 POSITION/TEXCOORD를 대응시킨다.
     ComPtr<ID3D11InputLayout> layout;
@@ -67,6 +84,9 @@ void TextureLesson::ReloadShaders(ID3D11Device* device, const std::filesystem::p
     bumpPS_ = bump;
     bumpHeightPS_ = bumpHeight;
     bumpNormalPS_ = bumpNormal;
+    specularPS_ = specular;
+    fresnelPS_ = fresnel;
+    reflectancePS_ = reflectance;
 }
 
 void TextureLesson::Initialize(ID3D11Device* device, ID3D11DeviceContext* context,
@@ -142,12 +162,13 @@ void TextureLesson::Initialize(ID3D11Device* device, ID3D11DeviceContext* contex
 }
 
 void TextureLesson::Draw(ID3D11DeviceContext* context, const DirectX::XMFLOAT4X4& viewProjection,
-                         bool wireframe, bool showUV, bool scrolling, float timeSeconds, bool bumpMapping,
-                         unsigned bumpDisplay)
+                         const DirectX::XMFLOAT3& cameraPosition, bool wireframe, bool showUV, bool scrolling,
+                         float timeSeconds, bool bumpMapping, unsigned bumpDisplay, LessonLighting lighting)
 {
     TextureLessonFrame values{};
     values.viewProjection = viewProjection;
     values.scrollTimeSpeedTiling = {scrolling ? timeSeconds : 0.0f, 0.08f, 0.02f, 4.0f};
+    values.cameraPosition = {cameraPosition.x, cameraPosition.y, cameraPosition.z, 0.0f};
     D3D11_MAPPED_SUBRESOURCE mapped{};
     ThrowIfFailed(context->Map(frame_.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped),
                   "Texture lesson camera update");
@@ -176,10 +197,16 @@ void TextureLesson::Draw(ID3D11DeviceContext* context, const DirectX::XMFLOAT4X4
     if (bumpMapping)
     {
         pixelShader = bumpPS_.Get();
+        if (lighting == LessonLighting::Specular)
+            pixelShader = specularPS_.Get();
+        else if (lighting == LessonLighting::Fresnel)
+            pixelShader = fresnelPS_.Get();
         if (bumpDisplay == 1)
             pixelShader = bumpHeightPS_.Get();
         else if (bumpDisplay == 2)
             pixelShader = bumpNormalPS_.Get();
+        else if (bumpDisplay == 3)
+            pixelShader = reflectancePS_.Get();
     }
     context->PSSetShader(pixelShader, nullptr, 0);
     // VS에 연결했다고 PS에서도 읽을 수 있는 것은 아니다. b0를 각각 연결한다.
