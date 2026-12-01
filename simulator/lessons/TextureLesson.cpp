@@ -163,12 +163,14 @@ void TextureLesson::Initialize(ID3D11Device* device, ID3D11DeviceContext* contex
 
 void TextureLesson::Draw(ID3D11DeviceContext* context, const DirectX::XMFLOAT4X4& viewProjection,
                          const DirectX::XMFLOAT3& cameraPosition, bool wireframe, bool showUV, bool scrolling,
-                         float timeSeconds, bool bumpMapping, unsigned bumpDisplay, LessonLighting lighting)
+                         float timeSeconds, bool bumpMapping, unsigned bumpDisplay, LessonLighting lighting,
+                         bool layeredBump)
 {
     TextureLessonFrame values{};
     values.viewProjection = viewProjection;
     values.scrollTimeSpeedTiling = {scrolling ? timeSeconds : 0.0f, 0.08f, 0.02f, 4.0f};
-    values.cameraPosition = {cameraPosition.x, cameraPosition.y, cameraPosition.z, 0.0f};
+    values.cameraPositionAndLayers = {cameraPosition.x, cameraPosition.y, cameraPosition.z,
+                                      layeredBump ? 1.0f : 0.0f};
     D3D11_MAPPED_SUBRESOURCE mapped{};
     ThrowIfFailed(context->Map(frame_.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped),
                   "Texture lesson camera update");
@@ -199,7 +201,7 @@ void TextureLesson::Draw(ID3D11DeviceContext* context, const DirectX::XMFLOAT4X4
         pixelShader = bumpPS_.Get();
         if (lighting == LessonLighting::Specular)
             pixelShader = specularPS_.Get();
-        else if (lighting == LessonLighting::Fresnel)
+        else if (lighting == LessonLighting::Fresnel || lighting == LessonLighting::Layered)
             pixelShader = fresnelPS_.Get();
         if (bumpDisplay == 1)
             pixelShader = bumpHeightPS_.Get();

@@ -29,7 +29,7 @@ class App
     unsigned stage_ = 3, displayMode_ = 0, geometryMode_ = 2;
     bool initialized_ = false, paused_ = false, wireframe_ = false, ripples_ = true, dragging_ = false;
     bool lessonMode_ = true;
-    unsigned lessonStep_ = 7;
+    unsigned lessonStep_ = 8;
     unsigned bumpDisplay_ = 0; // 0: 조명, 1: 높이, 2: 노멀, 3: 프레넬 반사율
     float scrollTime_ = 0;
     bool showUV_ = false;

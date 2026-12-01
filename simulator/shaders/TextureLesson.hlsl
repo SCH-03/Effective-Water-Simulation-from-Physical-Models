@@ -1,8 +1,8 @@
 cbuffer TextureFrame : register(b0)
 {
     row_major float4x4 viewProjection;
-    float4 scrollTimeSpeedTiling; // 초, U속도, V속도, 반복 수
-    float4 cameraPosition;        // xyz: 월드 카메라 위치, w: 미사용
+    float4 scrollTimeSpeedTiling;   // 초, U속도, V속도, 반복 수
+    float4 cameraPositionAndLayers; // xyz: 월드 카메라 위치, w: 다중 범프 사용 여부
 };
 
 #include "TextureScroll.hlsli"
@@ -60,20 +60,83 @@ float4 PSScrollUV(PlaneOutput input) : SV_TARGET
 }
 
 // 7번은 시간 0, 8번은 누적 시간을 받아 같은 PS로 정지/이동 표면을 그린다.
-static const float BumpHeightScale = 0.08; // R 값 1.0을 8cm 높이로 해석
+static const float BumpHeightScale = 0.08; // 합쳐진 높이값 1.0을 8cm로 해석
 
-float3 ReadBumpNormal(PlaneOutput input)
+struct BumpLayerSample
+{
+    float height;
+    float2 baseGradient;
+};
+
+struct BumpSurfaceSample
+{
+    float height;
+    float2 baseGradient;
+};
+
+// 회전된 텍스처 UV에서 높이와, 원래 UV 기준의 두 방향 기울기를 구한다.
+BumpLayerSample SampleBumpLayer(float2 baseUV, float seconds, float tiling, float2 velocity, float cosine,
+                                float sine, float weight)
 {
     uint width, height;
-    heightImage.GetDimensions(width, height);     // 텍스쳐의 가로 세로값 가져오기 ex) 1k -> 1024, 1024
-    float2 texelUV = 1.0 / float2(width, height); // 텍셀 하나 크기 구하기
-    float2 sampleUV = ScrollUV(input.uv, scrollTimeSpeedTiling); // 타일링 + 속도 × 시간
+    heightImage.GetDimensions(width, height);
+    float2 texelUV = 1.0 / float2(width, height);
 
-    // 텍셀 단위로 현재 픽셀 기준 상하좌우의 픽셀값을 가져옴.
+    // baseUV = u x (1, 0) + v x (0, 1)
+    // 회전 추가
+    // (1, 0) -> (cosθ, sinθ)  (0, 1) -> (cosθ + 90, sinθ + 90) -> (-sinθ, cosθ)
+    // 따라서, baseUV = u x (cosθ, sinθ) + v x (-sinθ, cosθ)
+    float2 rotatedUV = float2(cosine * baseUV.x - sine * baseUV.y, sine * baseUV.x + cosine * baseUV.y);
+    float2 sampleUV = rotatedUV * tiling + velocity * seconds;
+
+    float center = heightImage.Sample(heightSampler, sampleUV).r;
     float left = heightImage.Sample(heightSampler, sampleUV - float2(texelUV.x, 0.0)).r;
     float right = heightImage.Sample(heightSampler, sampleUV + float2(texelUV.x, 0.0)).r;
     float top = heightImage.Sample(heightSampler, sampleUV - float2(0.0, texelUV.y)).r;
     float bottom = heightImage.Sample(heightSampler, sampleUV + float2(0.0, texelUV.y)).r;
+
+    // 먼저 회전된 텍스처 축에서의 기울기를 구한다.
+    float2 layerGradient = float2((right - left) / (2.0 * texelUV.x), (bottom - top) / (2.0 * texelUV.y));
+
+    // 회전과 타일링을 역으로 반영해 원래 UV의 U/V 기울기로 바꾼다.
+    float2 baseGradient = tiling * float2(cosine * layerGradient.x + sine * layerGradient.y,
+                                          -sine * layerGradient.x + cosine * layerGradient.y);
+
+    BumpLayerSample sample;
+    sample.height = center * weight;
+    sample.baseGradient = baseGradient * weight;
+    return sample;
+}
+
+BumpSurfaceSample ReadBumpSurface(PlaneOutput input)
+{
+    float seconds = scrollTimeSpeedTiling.x;
+    BumpSurfaceSample surface;
+
+    if (cameraPositionAndLayers.w > 0.5)
+    {
+        // 같은 이미지를 53도 회전해 더 촘촘하고 다른 방향으로 이동하는 두 번째 층.
+        BumpLayerSample largeLayer = SampleBumpLayer(input.uv, seconds, scrollTimeSpeedTiling.w,
+                                                     scrollTimeSpeedTiling.yz, 1.0, 0.0, 0.68);
+        BumpLayerSample smallLayer =
+            SampleBumpLayer(input.uv, seconds, 10.5, float2(-0.055, 0.045), 0.6, 0.8, 0.32);
+        surface.height = largeLayer.height + smallLayer.height;
+        surface.baseGradient = largeLayer.baseGradient + smallLayer.baseGradient;
+    }
+    else
+    {
+        BumpLayerSample layer = SampleBumpLayer(input.uv, seconds, scrollTimeSpeedTiling.w,
+                                                scrollTimeSpeedTiling.yz, 1.0, 0.0, 1.0);
+        surface.height = layer.height;
+        surface.baseGradient = layer.baseGradient;
+    }
+
+    return surface;
+}
+
+float3 ReadBumpNormal(PlaneOutput input)
+{
+    BumpSurfaceSample surface = ReadBumpSurface(input);
 
     // 픽셀 이웃의 위치/UV 변화에서 실제 삼각형의 UV 접선을 구한다.
     // 꼭짓점 높이를 바꾸어도 원래 삼각형의 기울기가 반영된다.
@@ -85,15 +148,12 @@ float3 ReadBumpNormal(PlaneOutput input)
     float3 tangentU = (positionDX * uvDY.y - positionDY * uvDX.y) / determinant;
     float3 tangentV = (positionDY * uvDX.x - positionDX * uvDY.x) / determinant;
 
-    // 시간 오프셋은 한 프레임 안에서 일정하므로 공간 기울기에는 반복 수만 곱한다.
-    return HeightBumpNormal(float4(left, right, top, bottom), texelUV, scrollTimeSpeedTiling.w,
-                            BumpHeightScale, tangentU, tangentV);
+    return HeightBumpNormalFromGradient(surface.baseGradient, BumpHeightScale, tangentU, tangentV);
 }
 
 float4 PSBumpHeight(PlaneOutput input) : SV_TARGET
 {
-    float2 sampleUV = ScrollUV(input.uv, scrollTimeSpeedTiling);
-    float height = heightImage.Sample(heightSampler, sampleUV).r;
+    float height = ReadBumpSurface(input).height;
     return float4(height, height, height, 1.0);
 }
 
@@ -131,7 +191,7 @@ float4 PSSpecularLighting(PlaneOutput input) : SV_TARGET
 {
     float3 normal = ReadBumpNormal(input);
     float3 toLight = normalize(float3(-0.45, 0.72, 0.38));
-    float3 toView = normalize(cameraPosition.xyz - input.worldPosition);
+    float3 toView = normalize(cameraPositionAndLayers.xyz - input.worldPosition);
 
     float shininess = 64.0; // 높을수록 반짝임이 좁아진다.
     float strength = 0.75;
@@ -144,7 +204,7 @@ float4 PSSpecularLighting(PlaneOutput input) : SV_TARGET
 float4 PSFresnelReflectance(PlaneOutput input) : SV_TARGET
 {
     float3 normal = ReadBumpNormal(input);
-    float3 toView = normalize(cameraPosition.xyz - input.worldPosition);
+    float3 toView = normalize(cameraPositionAndLayers.xyz - input.worldPosition);
     float reflectance = SchlickFresnel(dot(normal, toView), WaterF0);
     return float4(reflectance, reflectance, reflectance, 1.0);
 }
@@ -153,7 +213,7 @@ float4 PSFresnelLighting(PlaneOutput input) : SV_TARGET
 {
     float3 normal = ReadBumpNormal(input);
     float3 toLight = normalize(float3(-0.45, 0.72, 0.38));
-    float3 toView = normalize(cameraPosition.xyz - input.worldPosition);
+    float3 toView = normalize(cameraPositionAndLayers.xyz - input.worldPosition);
 
     // N·V: 환경 반사와 수면 기본색을 나누는 간단한 시선 기준 가중치.
     float viewFresnel = SchlickFresnel(dot(normal, toView), WaterF0);

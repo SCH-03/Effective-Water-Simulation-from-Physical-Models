@@ -1,0 +1,33 @@
+﻿  main.cpp
+  App.cpp
+  Camera.cpp
+  D3D11Renderer.cpp
+  Shader.cpp
+  OceanMesh.cpp
+  OceanSettings.cpp
+  OceanRenderer.cpp
+  PlaneLesson.cpp
+  TextureLesson.cpp
+  TgaImage.cpp
+  Generating code
+  8 of 1139 functions ( 0.7%) were compiled, the rest were copied from previous compilation.
+    1 functions were new in current compilation
+    1 functions had inline decision re-evaluated but remain unchanged
+  Finished generating code
+  simulator.vcxproj -> C:\Users\User\Desktop\simulator\x64\Release\simulator.exe
+  C:\Users\User\Desktop\simulator\simulator\shaders\BumpValidationCS.hlsl
+  C:\Users\User\Desktop\simulator\simulator\shaders\OceanPS.hlsl
+  C:\Users\User\Desktop\simulator\simulator\shaders\OceanVS.hlsl
+  C:\Users\User\Desktop\simulator\simulator\shaders\PlaneLesson.hlsl
+  C:\Users\User\Desktop\simulator\simulator\shaders\ScrollValidationCS.hlsl
+  C:\Users\User\Desktop\simulator\simulator\shaders\TextureLesson.hlsl
+  C:\Users\User\Desktop\simulator\simulator\shaders\WaveValidationCS.hlsl
+          7개 파일이 복사되었습니다.
+  C:\Users\User\Desktop\simulator\simulator\shaders\Frame.hlsli
+  C:\Users\User\Desktop\simulator\simulator\shaders\HeightBump.hlsli
+  C:\Users\User\Desktop\simulator\simulator\shaders\LessonSpecular.hlsli
+  C:\Users\User\Desktop\simulator\simulator\shaders\TextureScroll.hlsli
+  C:\Users\User\Desktop\simulator\simulator\shaders\WaterFresnel.hlsli
+  C:\Users\User\Desktop\simulator\simulator\shaders\WaterLighting.hlsli
+  C:\Users\User\Desktop\simulator\simulator\shaders\WaveMath.hlsli
+          7개 파일이 복사되었습니다.

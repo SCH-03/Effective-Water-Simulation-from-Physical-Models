@@ -112,6 +112,11 @@ LRESULT App::HandleMessage(HWND window, UINT message, WPARAM key, LPARAM data)
             lessonMode_ = true;
             lessonStep_ = 7;
         }
+        if (key == VK_F7)
+        {
+            lessonMode_ = true;
+            lessonStep_ = 8;
+        }
         if (lessonMode_ && lessonStep_ >= 4 && key == 'F')
             bumpDisplay_ = bumpDisplay_ == 3 ? 0 : 3;
         if (lessonMode_ && lessonStep_ >= 4 && key == 'H')
@@ -192,6 +197,9 @@ void App::UpdateTitle()
                 title = L"Lesson 6 | 9: Specular  8: Diffuse  Space: Pause  H: Height  N: Normal  F5: Reload";
             if (lessonStep_ == 7)
                 title = L"Lesson 7 | F6: Fresnel  9: Specular  F: Reflectance  Space: Pause  F5: Reload";
+            if (lessonStep_ == 8)
+                title = L"Lesson 8 | F7: Layered ripples  F6: Single layer  F: Reflectance  Space: Pause  "
+                        L"F5: Reload";
             if (bumpDisplay_ == 1)
                 title += L" | HEIGHT";
             else if (bumpDisplay_ == 2)
@@ -249,8 +257,11 @@ void App::DrawFrame(float dt)
                 lighting = LessonLighting::Specular;
             else if (lessonStep_ == 7)
                 lighting = LessonLighting::Fresnel;
+            else if (lessonStep_ == 8)
+                lighting = LessonLighting::Layered;
             textureLesson_.Draw(renderer_.Context(), viewProjection, camera_.Position(), wireframe_, showUV_,
-                                scrolling, scrollTime_, bumpMapping, bumpDisplay_, lighting);
+                                scrolling, scrollTime_, bumpMapping, bumpDisplay_, lighting,
+                                lessonStep_ == 8);
         }
         return;
     }

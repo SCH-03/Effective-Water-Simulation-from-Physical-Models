@@ -26,7 +26,7 @@ float diffuse = saturate(dot(normal, toLight));
 모두 월드 공간의 단위벡터로 사용합니다. 현재 광원은 방향광이므로 L은 모든 위치에서 같습니다. V는 같은 프레임에서도 픽셀의 월드 위치마다 다릅니다.
 
 ```hlsl
-float3 toView = normalize(cameraPosition.xyz - input.worldPosition);
+float3 toView = normalize(cameraPositionAndLayers.xyz - input.worldPosition);
 ```
 
 순서는 카메라 위치에서 표면 위치를 빼는 것입니다. 반대로 빼면 표면에서 카메라를 향하는 방향의 반대가 됩니다.
@@ -78,7 +78,7 @@ float3 linearColor = BumpDiffuseColor(normal)
 Camera::Position()
     → App::DrawFrame
     → TextureLesson::Draw
-    → TextureLessonFrame.cameraPosition
+    → TextureLessonFrame.cameraPositionAndLayers.xyz
     → Map / memcpy / Unmap
     → PSSetConstantBuffers의 b0
     → PSSpecularLighting의 toView 계산
@@ -92,10 +92,10 @@ Camera::Position()
 |---|---:|---:|
 | viewProjection | 0 | 64 |
 | scrollTimeSpeedTiling | 64 | 16 |
-| cameraPosition | 80 | 16 |
+| cameraPositionAndLayers | 80 | 16 |
 | 전체 | 0 | 96 |
 
-카메라 위치는 xyz만 필요하지만 float4로 전달해 16바이트 단위의 HLSL 패킹을 명확하게 맞춥니다. w는 0으로 채우며 현재 계산에서는 읽지 않습니다.
+카메라 위치는 xyz만 필요하지만 float4로 전달해 16바이트 단위의 HLSL 패킹을 명확하게 맞춥니다. 이후 두 층 잔물결 단계에서 w는 층 사용 여부에 사용합니다.
 
 CPU 구조체와 HLSL cbuffer에 같은 순서로 필드를 추가했습니다. 버퍼 생성의 ByteWidth와 매 프레임 복사량은 sizeof(TextureLessonFrame)을 사용하므로 96바이트가 반영됩니다. static_assert와 셰이더 리플렉션 검사는 전체 크기와 카메라 offset 80을 확인합니다.
 

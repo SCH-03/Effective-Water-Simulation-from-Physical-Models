@@ -356,7 +356,7 @@ int wmain(int argc, wchar_t** argv)
               "Specular reflection");
         auto* specularBlock = specularReflection->GetConstantBufferByName("TextureFrame");
         D3D11_SHADER_VARIABLE_DESC cameraVariable{};
-        Check(SUCCEEDED(specularBlock->GetVariableByName("cameraPosition")->GetDesc(&cameraVariable)) &&
+        Check(SUCCEEDED(specularBlock->GetVariableByName("cameraPositionAndLayers")->GetDesc(&cameraVariable)) &&
                   cameraVariable.StartOffset == 80 && cameraVariable.Size == 16,
               "Specular camera must start at offset 80");
         D3D11_SHADER_BUFFER_DESC specularBuffer{};

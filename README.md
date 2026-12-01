@@ -10,13 +10,13 @@ Visual Studio 2022의 C++ 데스크톱 개발 도구와 Windows SDK가 필요합
 - PowerShell: `powershell -ExecutionPolicy Bypass -File build.ps1 -Configuration Debug`
 - 실행 파일: `x64/Debug/simulator.exe` 또는 `x64/Release/simulator.exe`
 
-학습 모드(0,5,6,7,8,9)는 프로젝트의 원본 HLSL을 직접 읽습니다. 0번은 PlaneLesson.hlsl, 5/6/7/8/9번은 TextureLesson.hlsl과 include한 파일입니다. HLSL 수정은 저장 후 실행하거나 프로그램 창에서 F5로 반영하며 C++ 재빌드가 필요 없습니다. 현재 x64/Debug 또는 x64/Release 실행 경로 기준의 개발용 기능입니다. 지정한 TGA는 프로젝트 assets/WaterBumps2.tga에 원본 그대로 복사되어 있습니다.
+학습 모드(0,5,6,7,8,9,F6,F7)는 프로젝트의 원본 HLSL을 직접 읽습니다. 0번은 PlaneLesson.hlsl, 5/6/7/8/9/F6/F7번은 TextureLesson.hlsl과 include한 파일입니다. HLSL 수정은 저장 후 실행하거나 프로그램 창에서 F5로 반영하며 C++ 재빌드가 필요 없습니다. 현재 x64/Debug 또는 x64/Release 실행 경로 기준의 개발용 기능입니다. 지정한 TGA는 프로젝트 assets/WaterBumps2.tga에 원본 그대로 복사되어 있습니다.
 
 기존 바다 모드(1~4)는 빌드 때 실행 파일 옆으로 복사한 shaders 폴더를 읽습니다. 두 모드 모두 현재 작업 디렉터리에 의존하지 않습니다.
 
 ## 조작
 
-실행 시 기본 화면은 F6 [프레넬 단계](docs/lessons/07-fresnel.md)입니다. 9번은 이전 정반사 단계입니다. 8번은 확산광만 적용한 잔물결입니다. 정지한 범프 조명은 7번입니다. [3단계 UV 스크롤](docs/lessons/03-uv-scroll-practice.md)은 6번, [2단계 텍스처](docs/lessons/02-texture-practice.md)는 5번, [첫 평면 수업](docs/lessons/01-plane.md)은 0번에서 계속 사용할 수 있습니다.
+실행 시 기본 화면은 F7 [두 층 잔물결](docs/lessons/08-layered-ripples.md)입니다. F6은 한 층 프레넬 단계, 9번은 이전 정반사 단계입니다. 8번은 확산광만 적용한 잔물결이고 정지한 범프 조명은 7번입니다. [3단계 UV 스크롤](docs/lessons/03-uv-scroll-practice.md)은 6번, [2단계 텍스처](docs/lessons/02-texture-practice.md)는 5번, [첫 평면 수업](docs/lessons/01-plane.md)은 0번에서 계속 사용할 수 있습니다.
 
 | 키 | 기능 |
 |---|---|
@@ -26,7 +26,8 @@ Visual Studio 2022의 C++ 데스크톱 개발 도구와 Windows SDK가 필요합
 | 7 | 학습 4단계 정지한 높이맵 노멀과 확산 조명 |
 | 8 | 학습 5단계 움직이는 높이맵 노멀과 확산광 |
 | 9 | 학습 6단계 정반사 하이라이트 |
-| F6 | 학습 7단계 프레넬 반사율, 기본 화면 |
+| F6 | 학습 7단계 한 층 프레넬 반사율 |
+| F7 | 학습 8단계 두 층 잔물결, 기본 화면 |
 | F | 범프 수면의 프레넬 반사율 표시 토글 |
 | U | 5/6번 모드의 UV 색상 표시 토글 |
 | 1 | 평면 격자 |
@@ -34,10 +35,10 @@ Visual Studio 2022의 C++ 데스크톱 개발 도구와 Windows SDK가 필요합
 | 3 | 다섯 파도 합성 |
 | 4 | 물 조명·하늘 반사·잔물결 |
 | G | 재질을 유지하며 평면 → 단일 → 합성 형상 순환 |
-| H / N | 7/8/9번: 높이 / 범프 노멀 표시 토글. 기존 바다: 높이 / 기하 노멀 표시 토글 |
+| H / N | 7/8/9/F6/F7번: 높이 / 범프 노멀 표시 토글. 기존 바다: 높이 / 기하 노멀 표시 토글 |
 | W | 와이어프레임 토글 |
 | R | 4단계의 픽셀 잔물결 토글 |
-| Space | 6번 UV 스크롤, 8/9번 잔물결 또는 기존 파도 정지/재개, 카메라는 계속 조작 가능 |
+| Space | 6번 UV 스크롤, 8/9/F6/F7번 잔물결 또는 기존 파도 정지/재개, 카메라는 계속 조작 가능 |
 | 왼쪽 드래그 / 휠 | 회전 / 줌 |
 | F5 | 현재 모드의 셰이더 재컴파일, 실패 시 이전 셰이더 유지 |
 | Esc | 종료 |
@@ -53,6 +54,8 @@ Visual Studio 2022의 C++ 데스크톱 개발 도구와 Windows SDK가 필요합
 [학습 4단계](docs/lessons/04-height-bump.md)는 PS의 네 이웃 높이 샘플 → HeightBumpNormal → dot(N, L) 순서입니다. 정점 위치를 움직이지 않고 표면의 방향과 밝기를 계산합니다.
 
 [학습 5단계](docs/lessons/05-moving-bump.md)는 누적 시간 → 이동한 높이 샘플 → 노멀 → 조명 순서로 설명합니다. 이후 단계는 문제 풀이 실습 없이 계산 과정과 설정 이유를 중심으로 진행합니다.
+
+[학습 8단계](docs/lessons/08-layered-ripples.md)는 두 회전·이동 높이 층 → 합쳐진 기울기 → 한 노멀 순서로 설명합니다.
 
 코드 서식은 루트의 `.clang-format`을 기준으로 합니다. C++와 HLSL은 4칸 들여쓰기, 매개변수 사이 공백, 함수 사이 빈 줄과 중괄호 줄바꿈을 사용합니다.
 

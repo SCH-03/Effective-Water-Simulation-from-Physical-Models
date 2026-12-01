@@ -19,17 +19,18 @@ struct TextureLessonFrame
 {
     DirectX::XMFLOAT4X4 viewProjection;
     DirectX::XMFLOAT4 scrollTimeSpeedTiling; // 시간, U속도, V속도, 반복 수
-    DirectX::XMFLOAT4 cameraPosition;
+    DirectX::XMFLOAT4 cameraPositionAndLayers;
 };
 
 static_assert(sizeof(TextureLessonFrame) == 96 && offsetof(TextureLessonFrame, scrollTimeSpeedTiling) == 64);
-static_assert(offsetof(TextureLessonFrame, cameraPosition) == 80);
+static_assert(offsetof(TextureLessonFrame, cameraPositionAndLayers) == 80);
 
 enum class LessonLighting
 {
     Diffuse,
     Specular,
-    Fresnel
+    Fresnel,
+    Layered
 };
 
 class TextureLesson
@@ -41,7 +42,7 @@ class TextureLesson
     void Draw(ID3D11DeviceContext* context, const DirectX::XMFLOAT4X4& viewProjection,
               const DirectX::XMFLOAT3& cameraPosition, bool wireframe, bool showUV, bool scrolling = false,
               float timeSeconds = 0, bool bumpMapping = false, unsigned bumpDisplay = 0,
-              LessonLighting lighting = LessonLighting::Diffuse);
+              LessonLighting lighting = LessonLighting::Diffuse, bool layeredBump = false);
 
   private:
     Microsoft::WRL::ComPtr<ID3D11Buffer> vertices_, indices_, frame_;
