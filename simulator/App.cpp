@@ -117,6 +117,11 @@ LRESULT App::HandleMessage(HWND window, UINT message, WPARAM key, LPARAM data)
             lessonMode_ = true;
             lessonStep_ = 8;
         }
+        if (key == VK_F8)
+        {
+            lessonMode_ = true;
+            lessonStep_ = 9;
+        }
         if (lessonMode_ && lessonStep_ >= 4 && key == 'F')
             bumpDisplay_ = bumpDisplay_ == 3 ? 0 : 3;
         if (lessonMode_ && lessonStep_ >= 4 && key == 'H')
@@ -200,6 +205,8 @@ void App::UpdateTitle()
             if (lessonStep_ == 8)
                 title = L"Lesson 8 | F7: Layered ripples  F6: Single layer  F: Reflectance  Space: Pause  "
                         L"F5: Reload";
+            if (lessonStep_ == 9)
+                title = L"Lesson 9 | F8: Gerstner + ripples  F7: Flat  W: Wire  N: Normal  Space: Pause";
             if (bumpDisplay_ == 1)
                 title += L" | HEIGHT";
             else if (bumpDisplay_ == 2)
@@ -255,13 +262,18 @@ void App::DrawFrame(float dt)
             LessonLighting lighting = LessonLighting::Diffuse;
             if (lessonStep_ == 6)
                 lighting = LessonLighting::Specular;
-            else if (lessonStep_ == 7)
+            else if (lessonStep_ >= 7)
                 lighting = LessonLighting::Fresnel;
-            else if (lessonStep_ == 8)
-                lighting = LessonLighting::Layered;
+
+            LessonSurface surface = LessonSurface::SingleLayer;
+            if (lessonStep_ == 8)
+                surface = LessonSurface::LayeredPlane;
+            else if (lessonStep_ == 9)
+                surface = LessonSurface::Gerstner;
+
             textureLesson_.Draw(renderer_.Context(), viewProjection, camera_.Position(), wireframe_, showUV_,
                                 scrolling, scrollTime_, bumpMapping, bumpDisplay_, lighting,
-                                lessonStep_ == 8);
+                                surface);
         }
         return;
     }
@@ -586,7 +598,15 @@ int App::Run(HINSTANCE instance, bool smokeTest)
             SendMessageW(window_, WM_KEYDOWN, VK_F5, 0);
             DrawFrame(0);
             renderer_.CheckDebugMessages();
-            log << "PASS Fresnel lesson, reflectance display, pause and motion\nPASS renderer smoke\n";
+            log << "PASS Fresnel lesson, reflectance display, pause and motion\n";
+            SendMessageW(window_, WM_KEYDOWN, VK_F7, 0);
+            DrawFrame(0);
+            renderer_.SaveCapture(ExecutableDirectory() / L"captures" / L"36-layered-flat.png");
+            SendMessageW(window_, WM_KEYDOWN, VK_F8, 0);
+            DrawFrame(0);
+            renderer_.SaveCapture(ExecutableDirectory() / L"captures" / L"37-gerstner-bump.png");
+            renderer_.CheckDebugMessages();
+            log << "PASS layered plane and Gerstner lesson\nPASS renderer smoke\n";
             DestroyWindow(window_);
         }
         if (IsIconic(window_))

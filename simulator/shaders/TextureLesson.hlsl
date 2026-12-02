@@ -2,13 +2,14 @@ cbuffer TextureFrame : register(b0)
 {
     row_major float4x4 viewProjection;
     float4 scrollTimeSpeedTiling;   // 초, U속도, V속도, 반복 수
-    float4 cameraPositionAndLayers; // xyz: 월드 카메라 위치, w: 다중 범프 사용 여부
+    float4 cameraPositionAndLayers; // xyz: 월드 카메라 위치, w: 한 층(0), 두 층(1), 두 층 + 파도(2)
 };
 
 #include "TextureScroll.hlsli"
 #include "HeightBump.hlsli"
 #include "LessonSpecular.hlsli"
 #include "WaterFresnel.hlsli"
+#include "GerstnerWave.hlsli"
 
 Texture2D heightImage : register(t0);
 SamplerState heightSampler : register(s0);
@@ -18,14 +19,35 @@ struct PlaneOutput
     float4 clipPosition : SV_POSITION;
     float2 uv : TEXCOORD0;
     float3 worldPosition : TEXCOORD1;
+    float3 waveTangentU : TEXCOORD2;
+    float3 waveTangentV : TEXCOORD3;
 };
 
 PlaneOutput VSMain(float3 position : POSITION, float2 uv : TEXCOORD0)
 {
-    PlaneOutput output;
+    PlaneOutput output = (PlaneOutput)0;
     output.clipPosition = mul(float4(position, 1), viewProjection);
     output.uv = uv;                  // 삼각형 내부의 값은 rasterizer가 보간한다.
     output.worldPosition = position; // 이번 메쉬의 위치는 이미 월드 좌표다.
+    return output;
+}
+
+PlaneOutput VSGerstner(float3 position : POSITION)
+{
+    const float metersPerUV = 20.0;
+    const float amplitude = 0.8;
+    const float wavelength = 10.0;
+    const float steepness = 0.65;
+    GerstnerWave wave = SampleGerstner(position.xz, scrollTimeSpeedTiling.x, float2(0.8, 0.6),
+                                       amplitude, wavelength, steepness, 0.0);
+
+    PlaneOutput output;
+    output.worldPosition = position + wave.displacement;
+    output.clipPosition = mul(float4(output.worldPosition, 1.0), viewProjection);
+    // 변형 전 좌표에서 UV를 만든다. +U는 +X, +V는 -Z다.
+    output.uv = float2(position.x, -position.z) / metersPerUV + 0.5;
+    output.waveTangentU = metersPerUV * (float3(1, 0, 0) + wave.derivativeX);
+    output.waveTangentV = -metersPerUV * (float3(0, 0, 1) + wave.derivativeZ);
     return output;
 }
 
@@ -137,6 +159,13 @@ BumpSurfaceSample ReadBumpSurface(PlaneOutput input)
 float3 ReadBumpNormal(PlaneOutput input)
 {
     BumpSurfaceSample surface = ReadBumpSurface(input);
+
+    if (cameraPositionAndLayers.w == 2.0)
+    {
+        // F8의 접선에는 큰 파도의 경사가 이미 들어 있다.
+        return HeightBumpNormalFromGradient(surface.baseGradient, BumpHeightScale,
+                                            input.waveTangentU, input.waveTangentV);
+    }
 
     // 픽셀 이웃의 위치/UV 변화에서 실제 삼각형의 UV 접선을 구한다.
     // 꼭짓점 높이를 바꾸어도 원래 삼각형의 기울기가 반영된다.

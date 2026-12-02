@@ -29,8 +29,15 @@ enum class LessonLighting
 {
     Diffuse,
     Specular,
-    Fresnel,
-    Layered
+    Fresnel
+};
+
+// TextureFrame의 마지막 성분으로 PS에도 같은 값을 전달한다.
+enum class LessonSurface
+{
+    SingleLayer = 0,
+    LayeredPlane = 1,
+    Gerstner = 2
 };
 
 class TextureLesson
@@ -42,10 +49,15 @@ class TextureLesson
     void Draw(ID3D11DeviceContext* context, const DirectX::XMFLOAT4X4& viewProjection,
               const DirectX::XMFLOAT3& cameraPosition, bool wireframe, bool showUV, bool scrolling = false,
               float timeSeconds = 0, bool bumpMapping = false, unsigned bumpDisplay = 0,
-              LessonLighting lighting = LessonLighting::Diffuse, bool layeredBump = false);
+              LessonLighting lighting = LessonLighting::Diffuse,
+              LessonSurface surface = LessonSurface::SingleLayer);
 
   private:
     Microsoft::WRL::ComPtr<ID3D11Buffer> vertices_, indices_, frame_;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> gridVertices_, gridIndices_;
+    UINT gridIndexCount_ = 0;
+    Microsoft::WRL::ComPtr<ID3D11VertexShader> waveVS_;
+    Microsoft::WRL::ComPtr<ID3D11InputLayout> waveLayout_;
     Microsoft::WRL::ComPtr<ID3D11VertexShader> vs_;
     Microsoft::WRL::ComPtr<ID3D11PixelShader> texturePS_, uvPS_;
     Microsoft::WRL::ComPtr<ID3D11PixelShader> scrollPS_, scrollUVPS_;

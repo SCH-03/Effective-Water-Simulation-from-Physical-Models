@@ -10,6 +10,7 @@ void TextureLesson::ReloadShaders(ID3D11Device* device, const std::filesystem::p
 {
     // 셰이더 경로에 사용할 메인 함수의 이름을 버전과 함께 컴파일러에게 넘겨준다.
     const auto vertexCode = CompileShader(shaders / L"TextureLesson.hlsl", "VSMain", "vs_5_0");
+    const auto waveCode = CompileShader(shaders / L"TextureLesson.hlsl", "VSGerstner", "vs_5_0");
     const auto textureCode = CompileShader(shaders / L"TextureLesson.hlsl", "PSTexture", "ps_5_0");
     const auto uvCode = CompileShader(shaders / L"TextureLesson.hlsl", "PSUV", "ps_5_0");
     const auto scrollCode = CompileShader(shaders / L"TextureLesson.hlsl", "PSScroll", "ps_5_0");
@@ -75,6 +76,15 @@ void TextureLesson::ReloadShaders(ID3D11Device* device, const std::filesystem::p
                   "Texture lesson layout");
 
     // 생성 정보 덮어쓰기
+    ComPtr<ID3D11VertexShader> waveVertex;
+    ComPtr<ID3D11InputLayout> waveLayout;
+    ThrowIfFailed(device->CreateVertexShader(waveCode->GetBufferPointer(), waveCode->GetBufferSize(),
+                                             nullptr, &waveVertex), "Gerstner lesson VS");
+    // 격자 VS는 POSITION만 읽고 UV를 직접 만든다.
+    ThrowIfFailed(device->CreateInputLayout(elements, 1, waveCode->GetBufferPointer(),
+                                            waveCode->GetBufferSize(), &waveLayout), "Gerstner lesson layout");
+    waveVS_ = waveVertex;
+    waveLayout_ = waveLayout;
     vs_ = vertex;
     texturePS_ = texture;
     uvPS_ = uv;
@@ -111,6 +121,16 @@ void TextureLesson::Initialize(ID3D11Device* device, ID3D11DeviceContext* contex
     ib.BindFlags = D3D11_BIND_INDEX_BUFFER;
     data.pSysMem = plane.indices.data();
     ThrowIfFailed(device->CreateBuffer(&ib, &data, &indices_), "Texture lesson IB");
+
+    const auto grid = BuildOceanGrid(128, 200.0f);
+    gridIndexCount_ = static_cast<UINT>(grid.indices.size());
+    vb.ByteWidth = static_cast<UINT>(grid.vertices.size() * sizeof(OceanVertex));
+    data.pSysMem = grid.vertices.data();
+    ThrowIfFailed(device->CreateBuffer(&vb, &data, &gridVertices_), "Gerstner lesson VB");
+    ib.ByteWidth = gridIndexCount_ * sizeof(uint32_t);
+    data.pSysMem = grid.indices.data();
+    ThrowIfFailed(device->CreateBuffer(&ib, &data, &gridIndices_), "Gerstner lesson IB");
+
     D3D11_BUFFER_DESC cb{};
     cb.ByteWidth = sizeof(TextureLessonFrame);
     cb.Usage = D3D11_USAGE_DYNAMIC;
@@ -129,6 +149,7 @@ void TextureLesson::Initialize(ID3D11Device* device, ID3D11DeviceContext* contex
     texture.Usage = D3D11_USAGE_DEFAULT;
     texture.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
     texture.MiscFlags = D3D11_RESOURCE_MISC_GENERATE_MIPS;
+
     ComPtr<ID3D11Texture2D> resource;
     ThrowIfFailed(device->CreateTexture2D(&texture, nullptr, &resource), "Texture lesson image");
     context->UpdateSubresource(resource.Get(), 0, nullptr, pixels.rgba.data(), pixels.width * 4, 0);
@@ -164,34 +185,37 @@ void TextureLesson::Initialize(ID3D11Device* device, ID3D11DeviceContext* contex
 void TextureLesson::Draw(ID3D11DeviceContext* context, const DirectX::XMFLOAT4X4& viewProjection,
                          const DirectX::XMFLOAT3& cameraPosition, bool wireframe, bool showUV, bool scrolling,
                          float timeSeconds, bool bumpMapping, unsigned bumpDisplay, LessonLighting lighting,
-                         bool layeredBump)
+                         LessonSurface surface)
 {
     TextureLessonFrame values{};
     values.viewProjection = viewProjection;
     values.scrollTimeSpeedTiling = {scrolling ? timeSeconds : 0.0f, 0.08f, 0.02f, 4.0f};
     values.cameraPositionAndLayers = {cameraPosition.x, cameraPosition.y, cameraPosition.z,
-                                      layeredBump ? 1.0f : 0.0f};
+                                      static_cast<float>(surface)};
     D3D11_MAPPED_SUBRESOURCE mapped{};
     ThrowIfFailed(context->Map(frame_.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped),
                   "Texture lesson camera update");
     memcpy(mapped.pData, &values, sizeof(values));
     context->Unmap(frame_.Get(), 0);
 
-    UINT stride = sizeof(TextureLessonVertex); // UV 추가 후에는 20바이트
-
+    bool useWaves = surface == LessonSurface::Gerstner;
+    UINT stride = useWaves ? sizeof(OceanVertex) : sizeof(TextureLessonVertex);
     UINT offset = 0;
-    auto* vb = vertices_.Get();
+    auto* vb = useWaves ? gridVertices_.Get() : vertices_.Get();
+    auto* ib = useWaves ? gridIndices_.Get() : indices_.Get();
     auto* cb = frame_.Get();
 
-    context->IASetInputLayout(layout_.Get());
+    context->IASetInputLayout(useWaves ? waveLayout_.Get() : layout_.Get());
     context->IASetVertexBuffers(0, 1, &vb, &stride, &offset);
-    context->IASetIndexBuffer(indices_.Get(), DXGI_FORMAT_R32_UINT, 0);
+    context->IASetIndexBuffer(ib, DXGI_FORMAT_R32_UINT, 0);
     context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    context->VSSetShader(vs_.Get(), nullptr, 0);
+    context->VSSetShader(useWaves ? waveVS_.Get() : vs_.Get(), nullptr, 0);
     context->VSSetConstantBuffers(0, 1, &cb);
+
     context->HSSetShader(nullptr, nullptr, 0);
     context->DSSetShader(nullptr, nullptr, 0);
     context->GSSetShader(nullptr, nullptr, 0);
+
     context->RSSetState(wireframe ? wire_.Get() : solid_.Get());
 
     auto* pixelShader = scrolling ? (showUV ? scrollUVPS_.Get() : scrollPS_.Get())
@@ -201,7 +225,7 @@ void TextureLesson::Draw(ID3D11DeviceContext* context, const DirectX::XMFLOAT4X4
         pixelShader = bumpPS_.Get();
         if (lighting == LessonLighting::Specular)
             pixelShader = specularPS_.Get();
-        else if (lighting == LessonLighting::Fresnel || lighting == LessonLighting::Layered)
+        else if (lighting == LessonLighting::Fresnel)
             pixelShader = fresnelPS_.Get();
         if (bumpDisplay == 1)
             pixelShader = bumpHeightPS_.Get();
@@ -220,7 +244,7 @@ void TextureLesson::Draw(ID3D11DeviceContext* context, const DirectX::XMFLOAT4X4
     context->PSSetSamplers(0, 1, &sampler);      // HLSL s0
     context->OMSetDepthStencilState(depth_.Get(), 0);
     context->OMSetBlendState(blend_.Get(), nullptr, 0xffffffff);
-    context->DrawIndexed(6, 0, 0);
+    context->DrawIndexed(useWaves ? gridIndexCount_ : 6, 0, 0);
     // 다음 패스에 이미지 바인딩을 남기지 않는다.
     ID3D11ShaderResourceView* empty = nullptr;
     context->PSSetShaderResources(0, 1, &empty);

@@ -18,4 +18,5 @@ PASS bump lighting, height, normal and source reload
 PASS moving bump time, pause/resume, displays, reload and static return
 PASS specular lesson, animation, pause, camera and reload
 PASS Fresnel lesson, reflectance display, pause and motion
+PASS layered plane and Gerstner lesson
 PASS renderer smoke
